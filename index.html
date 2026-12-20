@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prova il tuo look</title>
+<meta name="claude:search" content="Una webapp da salone per provare tagli, colori, sfumature e pieghe sul proprio viso prima di andare dal parrucchiere. Si prova dal vivo sul video della fotocamera frontale oppure su un selfie: i capelli originali vengono nascosti e si compone il nuovo look da menu, a livelli attivabili. I look si salvano, si modificano e la foto finale si può salvare o condividere. Simile a un camerino virtuale o a uno specchio magico per capelli.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbeee9,#1d0a12);--ink:light-dark(#2b0a17,#fbe9e4);--soft:light-dark(#f3d9d2,#33131f);--line:light-dark(#e5c3ba,#4c2131);--wine:#4a0f24;--acc:#ff4d5e;--mut:light-dark(#7a4a57,#c9a3ad)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:"Instrument Serif",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn{min-height:46px;padding:0 18px;border-radius:999px;background:var(--acc);color:#fff;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#start{min-height:100svh;background:var(--wine);color:#fbe9e4;display:grid;grid-template-columns:minmax(0,1fr);padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 24px)}
+#start .in{max-width:1100px;margin:auto;width:100%;display:grid;gap:28px;grid-template-columns:minmax(0,1fr);align-items:center}
+@media(min-width:820px){#start .in{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+#start h1{font-size:clamp(40px,9vw,64px)}
+#start p{color:#e8c4c8;max-width:34em;margin:14px 0 0}
+#hero{width:100%;max-width:440px;aspect-ratio:3/4;border-radius:28px;display:block;margin:auto;background:#2b0a17}
+#start .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+#start .btn.ghost{color:#fbe9e4;box-shadow:inset 0 0 0 1.5px #8d4a5e}
+#start small{display:block;margin-top:16px;color:#c99aa6;font-size:13px}
+#status{margin-top:10px;font-size:14px;color:#f6c6cc;min-height:1.4em}
+</style>
+<section id="start">
+ <div class="in">
+  <div>
+   <h1>Decidi il look prima di sederti dal parrucchiere</h1>
+   <p>Scatta un selfie con la fotocamera frontale: i tuoi capelli spariscono per un attimo e puoi provare taglio, colore, sfumature e piega, uno strato alla volta.</p>
+   <div class="acts">
+    <button class="btn" id="liveStart" type="button">Prova dal vivo con la fotocamera</button>
+    <label class="btn ghost" for="camIn">Scatta un selfie</label>
+    <label class="btn ghost" for="galIn">Scegli una foto</label>
+    <button class="btn ghost" id="demoBtn" type="button">Prova sul manichino</button>
+   </div>
+   <input id="camIn" class="hide" type="file" accept="image/*" capture="user">
+   <input id="galIn" class="hide" type="file" accept="image/*">
+   <div id="status"></div>
+   <small>La foto resta sul tuo telefono: l'elaborazione avviene tutta qui, senza caricare nulla.</small>
+  </div>
+  <canvas id="hero" width="480" height="640" aria-label="Anteprima animata di tagli diversi su un manichino"></canvas>
+ </div>
+</section>
+
+<style>
+#app{min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);padding-bottom:env(safe-area-inset-bottom)}
+@media(min-width:900px){#app{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);height:100svh}}
+#stage{position:relative;background:var(--wine);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px;min-height:0}
+#wrap{position:relative;max-width:100%;max-height:100%;line-height:0}
+#cv,#ov{max-width:100%;max-height:58svh;border-radius:18px;display:block;touch-action:none}
+@media(min-width:900px){#cv,#ov{max-height:calc(100svh - 40px)}}
+#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#ov.on{pointer-events:auto}
+.fab{position:absolute;display:flex;gap:8px}
+.fab button{min-height:44px;padding:0 14px;border-radius:999px;background:rgba(29,10,18,.72);color:#fff;font-size:14px;font-weight:500;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.fab button[aria-pressed=true]{background:var(--acc)}
+#fabT{top:calc(env(safe-area-inset-top) + 16px);left:16px;right:16px;justify-content:space-between;flex-wrap:wrap}
+#liveBtn.rec{background:var(--acc)}
+#fabB{bottom:16px;left:50%;transform:translateX(-50%)}
+#hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(29,10,18,.75);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;line-height:1.3;white-space:nowrap}
+#busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(29,10,18,.55);font-size:15px;border-radius:18px}
+#adj{position:absolute;left:12px;right:12px;bottom:70px;background:rgba(29,10,18,.85);color:#fbe9e4;border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.4}
+#adj label{display:flex;align-items:center;gap:10px;margin-top:6px}
+#adj input{flex:1}
+</style>
+<main id="app" class="hide">
+ <div id="stage">
+  <div id="wrap">
+   <video id="vid" playsinline muted autoplay class="hide"></video>
+   <canvas id="cv"></canvas>
+   <div id="hint" class="hide">Inquadra il viso, dritto e ben illuminato</div>
+   <canvas id="ov"></canvas>
+   <div id="busy" class="hide">Elaboro la foto…</div>
+  </div>
+  <div class="fab" id="fabT">
+   <button id="newBtn" type="button">Nuova foto</button>
+   <button id="liveBtn" type="button">Video live</button>
+   <button id="adjBtn" type="button" aria-pressed="false">Regola viso</button>
+  </div>
+  <div class="fab" id="fabB">
+   <button id="beforeBtn" type="button">Tieni premuto: prima</button>
+  </div>
+  <div id="adj" class="hide">
+   Trascina l'ovale sul viso, avvicina o allarga con due dita. La linea va sugli occhi.
+   <label>Misura <input id="adjS" type="range" min="0.6" max="1.6" step="0.01" value="1"></label>
+   <label>Rotazione <input id="adjR" type="range" min="-30" max="30" step="0.5" value="0"></label>
+  </div>
+ </div>
+
+ <style>
+ #panel{display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+ #layers{display:flex;gap:8px;overflow-x:auto;padding:12px 14px 4px;scrollbar-width:none}
+ .chip{flex:none;display:flex;align-items:center;border-radius:999px;background:var(--soft);font-size:14px;min-height:40px}
+ .chip>button{min-height:40px;padding:0 6px 0 14px;text-align:start}
+ .chip>button.x,.chip>button.eye{padding:0 10px;color:var(--mut)}
+ .chip.off>button:first-child{opacity:.45;text-decoration:line-through}
+ .chip b{font-weight:600}
+ #tabs{display:flex;gap:2px;overflow-x:auto;padding:6px 10px 0;border-bottom:1px solid var(--line);scrollbar-width:none}
+ #tabs button{flex:none;min-height:44px;padding:0 12px;font-weight:500;color:var(--mut);border-bottom:3px solid transparent}
+ #tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+ #body{flex:1;overflow:auto;padding:14px 14px 18px}
+ .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+ .opt{border-radius:16px;background:var(--soft);padding:8px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;text-align:center;line-height:1.2;min-height:44px}
+ .opt canvas{width:72px;height:72px}
+ .opt[aria-pressed=true]{box-shadow:inset 0 0 0 2.5px var(--acc);background:light-dark(#fff,#3d1726)}
+ .sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px}
+ .sw button{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;line-height:1.15;text-align:center;min-height:44px}
+ .sw i{width:46px;height:46px;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+ .sw button[aria-pressed=true] i{box-shadow:0 0 0 3px var(--bg),0 0 0 5.5px var(--acc)}
+ .row{display:flex;align-items:center;gap:12px;margin:16px 0 4px;font-size:15px}
+ .row input[type=range]{flex:1;accent-color:var(--acc);min-height:44px}
+ .note{font-size:14px;color:var(--mut);margin:12px 0 0}
+ h2{font-size:26px;margin:4px 0 12px}
+ h3{font-size:15px;font-weight:600;margin:18px 0 10px}
+ #editBar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 14px 0;font-size:14px;color:var(--mut)}
+ #editBar button{min-height:40px;padding:0 4px;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+ #acts{display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+ #acts .btn{flex:1}
+ .looks{display:grid;gap:10px}
+ .look{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;background:var(--soft);border-radius:16px;padding:8px}
+ .look img{width:72px;height:96px;object-fit:cover;border-radius:10px;background:var(--line)}
+ .look .nm{font-weight:600}
+ .look .meta{font-size:13px;color:var(--mut)}
+ .look .b{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+ .look .b button{min-height:36px;padding:0 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line);font-size:13px}
+ .look .b button.del{color:var(--acc)}
+ .look input{width:100%;font-size:16px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}
+ .look.cur{box-shadow:inset 0 0 0 2px var(--acc)}
+ </style>
+ <section id="panel">
+  <div id="layers" aria-label="Livelli del look"></div>
+  <div id="tabs" role="tablist"></div>
+  <div id="body"></div>
+  <div id="editBar" class="hide"></div>
+ <div id="acts">
+   <button class="btn ghost" id="saveLook" type="button">Salva look</button>
+   <button class="btn" id="exportBtn" type="button">Salva o invia foto</button>
+  </div>
+ </section>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(20,5,12,.6);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.sheet .card{background:var(--bg);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:92svh;overflow:auto}
+@media(min-width:700px){.sheet{align-items:center}.sheet .card{border-radius:24px}}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.seg button{min-height:44px;padding:0 14px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--line);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+#expImg{width:100%;border-radius:14px;display:block;background:var(--soft);-webkit-touch-callout:default}
+.sheet .acts2{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.sheet .acts2 .btn{flex:1}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:10;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+</style>
+<div class="sheet hide" id="expSheet" role="dialog" aria-modal="true" aria-labelledby="expT">
+ <div class="card">
+  <h2 id="expT">Salva o invia la foto</h2>
+  <div class="seg" id="expMode">
+   <button type="button" data-m="look" aria-pressed="true">Solo il look</button>
+   <button type="button" data-m="ba" aria-pressed="false">Prima e dopo</button>
+   <button type="button" data-m="all" aria-pressed="false">Tutti i look salvati</button>
+  </div>
+  <img id="expImg" alt="Anteprima della foto da salvare">
+  <p class="note" id="expNote">Tieni premuta l'immagine per salvarla in Foto o condividerla.</p>
+  <div class="acts2">
+   <button class="btn ghost" id="expClose" type="button">Chiudi</button>
+   <button class="btn" id="expSave" type="button">Salva / condividi</button>
+  </div>
+ </div>
+</div>
+<div class="sheet hide" id="liveSheet" role="dialog" aria-modal="true" aria-labelledby="liveT">
+ <div class="card">
+  <h2 id="liveT">La fotocamera dal vivo è bloccata qui</h2>
+  <p>Questa finestra non permette di accendere il video della fotocamera: succede dentro l'app di Claude e quando l'accesso è negato. Apri la versione pubblicata sul tuo sito in Safari per il video live, oppure continua qui con una foto.</p>
+  <p class="note" id="liveErr"></p>
+  <div class="acts2">
+   <button class="btn ghost" id="liveClose" type="button">Chiudi</button>
+   <label class="btn" for="camIn" id="liveSelfie">Scatta un selfie</label>
+  </div>
+ </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+const hex2rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toast = (m) => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200); };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- catalogo ---------- */
+const CUTS = [
+ { id: 'originale', n: 'I miei capelli' },
+ { id: 'pixie', n: 'Pixie', p: { len: 0.02, vol: 0.07, side: 0.03, flare: 0, jag: 0.3, part: -0.16 } },
+ { id: 'corto', n: 'Corto classico', p: { len: -0.03, vol: 0.05, side: 0.0, flare: 0, jag: 0.15, part: -0.2 } },
+ { id: 'buzz', n: 'Rasato', sp: 'buzz' },
+ { id: 'ciuffo', n: 'Undercut con ciuffo', sp: 'quiff' },
+ { id: 'bob', n: 'Bob', p: { len: 0.70, vol: 0.05, side: 0.06, flare: 0.04, inX: 0.41, jag: 0.03, part: 0 } },
+ { id: 'lob', n: 'Long bob', p: { len: 1.0, vol: 0.06, side: 0.06, flare: 0.07, inX: 0.37, jag: 0.08, part: -0.14 } },
+ { id: 'lunghi', n: 'Lunghi', p: { len: 1.55, vol: 0.05, side: 0.04, flare: 0.1, inX: 0.35, jag: 0.12, part: 0 } },
+ { id: 'scalati', n: 'Scalati', p: { len: 1.3, vol: 0.12, side: 0.1, flare: 0.16, inX: 0.37, jag: 0.38, part: -0.15 } },
+ { id: 'ricci', n: 'Ricci voluminosi', p: { len: 0.95, vol: 0.26, side: 0.3, flare: 0.16, inX: 0.42, jag: 0.12, part: 0, curly: 1 } },
+ { id: 'chignon', n: 'Chignon alto', sp: 'bun' },
+ { id: 'coda', n: 'Coda', sp: 'tail' }
+];
+const FRINGES = [{ id: 'nessuna', n: 'Nessuna' }, { id: 'dritta', n: 'Dritta' }, { id: 'laterale', n: 'Laterale' }, { id: 'tendina', n: 'A tendina' }];
+const COLORS = [['Nero', '#17110f'], ['Castano scuro', '#3b2417'], ['Castano', '#5c3a22'], ['Castano chiaro', '#8a5a36'], ['Biondo scuro', '#a17a4b'], ['Miele', '#c4934f'], ['Biondo', '#dcbb7e'], ['Platino', '#ece2c8'], ['Ramato', '#a8481f'], ['Rosso', '#8e1f1b'], ['Borgogna', '#5a1428'], ['Argento', '#b8b8bc'], ['Rosa', '#e7a1b0'], ['Lavanda', '#a89ad6'], ['Blu notte', '#22335f'], ['Salvia', '#7f9a7a']];
+const SFUM = [{ id: 'nessuna', n: 'Nessuna' }, { id: 'balayage', n: 'Balayage' }, { id: 'shatush', n: 'Shatush' }, { id: 'meches', n: 'Mèches' }, { id: 'sole', n: 'Colpi di sole' }, { id: 'punte', n: 'Punte colorate' }];
+const SFCOL = [['Miele', '#d1a061'], ['Caramello', '#b07a43'], ['Biondo', '#e3c68e'], ['Platino', '#f1e8d2'], ['Ramato', '#c0612c'], ['Rosa', '#eaa0b4'], ['Lavanda', '#b3a4e0'], ['Blu', '#3f63b5']];
+const PIEGHE = [{ id: 'liscia', n: 'Liscia' }, { id: 'mossa', n: 'Mossa' }, { id: 'ricci', n: 'Ricci' }, { id: 'volume', n: 'Volume' }];
+const TABS = [['cut', 'Taglio'], ['fringe', 'Frangia'], ['color', 'Colore'], ['sfum', 'Sfumature'], ['wave', 'Piega'], ['saved', 'Look salvati']];
+const byId = (arr, id) => arr.find(o => o.id === id) || arr[0];
+
+const defLook = () => ({ cut: 'originale', fringe: 'nessuna', color: null, colorName: 'Naturale', sfum: 'nessuna', sfColor: '#d1a061', sfInt: 0.7, wave: 'liscia', len: 0, vol: 0.3, on: { cut: true, fringe: true, color: true, sfum: true, wave: true } });
+
+/* ---------- geometria in unità viso (u = larghezza testa, y=0 linea occhi) ---------- */
+function resample(P, N) {
+ const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+ const tot = L[L.length - 1] || 1, out = []; let j = 0;
+ for (let k = 0; k < N; k++) {
+  const d = tot * k / (N - 1); while (j < P.length - 2 && L[j + 1] < d) j++;
+  const seg = (L[j + 1] - L[j]) || 1, f = clamp((d - L[j]) / seg, 0, 1);
+  out.push([lerp(P[j][0], P[j + 1][0], f), lerp(P[j][1], P[j + 1][1], f)]);
+ }
+ return out;
+}
+const mirror = P => P.map(([x, y]) => [-x, y]);
+
+function sideRails(s, p, partX) {
+ const rx = 0.5 + p.side, ry = 0.63 + p.vol, cyS = -0.1, outer = [];
+ for (let k = 0; k <= 9; k++) {
+  const th = (-90 + 90 * k / 9) * Math.PI / 180, y = cyS + ry * Math.sin(th);
+  if (k > 2 && y > p.len) break;
+  outer.push([s * rx * Math.cos(th) + partX * (1 - k / 9), y]);
+ }
+ if (p.len > cyS) for (let k = 1; k <= 8; k++) {
+  const tt = k / 8, y = cyS + (p.len - cyS) * tt;
+  outer.push([s * (rx + p.flare * tt ** 1.6 - (p.len > 0.9 ? 0.05 * Math.sin(Math.PI * tt) : 0)), y]);
+ }
+ const inner = [[partX, -0.70], [partX * 0.95, -0.40], [s * 0.2, -0.385], [s * 0.33, -0.34], [s * 0.41, -0.22]];
+ if (p.len < 0.3) inner.push([s * 0.46, -0.08], [s * 0.48, Math.max(-0.06, p.len - 0.01)]);
+ else {
+  inner.push([s * 0.445, -0.04], [s * 0.455, 0.15]);
+  if (p.len <= 0.62) inner.push([s * 0.45, 0.35], [s * (p.inX + 0.02), p.len - 0.02]);
+  else inner.push([s * 0.445, 0.36], [s * p.inX, 0.62], [s * (p.inX + p.flare * 0.4), (0.62 + p.len) / 2], [s * (p.inX + p.flare * 0.6), p.len - 0.02]);
+ }
+ return { A: inner, B: outer };
+}
+
+function buildPieces(look) {
+ const cut = byId(CUTS, look.cut), out = [];
+ const wave = look.on.wave ? look.wave : 'liscia';
+ const W = { liscia: [0.004, 2], mossa: [0.03, 2.6], ricci: [0.03, 8], volume: [0.012, 2] }[wave];
+ let amp = W[0], freq = W[1];
+ const extraV = (wave === 'volume' ? 0.07 : wave === 'ricci' ? 0.04 : 0) + look.vol * 0.12;
+ const extraS = (wave === 'volume' ? 0.06 : wave === 'ricci' ? 0.06 : 0) + look.vol * 0.1;
+ if (look.on.cut && cut.p) {
+  const b = cut.p, p = { ...b, vol: b.vol + extraV, side: b.side + extraS };
+  p.len = b.len > 0.3 ? Math.max(0.45, b.len + look.len) : b.len + look.len * 0.15;
+  if (b.curly) { amp = Math.max(amp, 0.032); freq = Math.max(freq, 7); }
+  if (p.len > 0.45) out.push({ A: [[-0.44, -0.1], [-(p.inX + 0.03), 0.5], [-(p.inX + p.flare * 0.6), p.len - 0.02]], B: [[0.44, -0.1], [p.inX + 0.03, 0.5], [p.inX + p.flare * 0.6, p.len - 0.02]], layer: 'back', shade: 0.5, jag: p.jag, amp, freq, ramp: 0.2, dens: 0.6 });
+  for (const s of [-1, 1]) { const r = sideRails(s, p, b.part); out.push({ A: r.A, B: r.B, layer: 'front', shade: 1, jag: p.jag, amp, freq, ramp: 0.35, sheen: 1 }); }
+ } else if (look.on.cut && cut.sp) {
+  const buzzA = [], k0 = 0.03;
+  for (let k = 0; k <= 18; k++) { const th = (180 + 180 * k / 18) * Math.PI / 180; buzzA.push([0.515 * Math.cos(th), -0.1 + 0.645 * Math.sin(th) * (Math.sin(th) < 0 ? 1 : 0) + (Math.sin(th) >= 0 ? k0 : 0)]); }
+  const buzzB = [[-0.47, 0.02], [-0.45, -0.12], [-0.41, -0.22], [-0.33, -0.34], [-0.15, -0.385], [0, -0.39], [0.15, -0.385], [0.33, -0.34], [0.41, -0.22], [0.45, -0.12], [0.47, 0.02]];
+  if (cut.sp === 'buzz' || cut.sp === 'quiff') out.push({ A: buzzA, B: buzzB, layer: 'front', kind: 'buzz', shade: 1 });
+  if (cut.sp === 'quiff') out.push({ A: [[-0.38, -0.30], [-0.46, -0.52], [-0.38, -0.74], [-0.14, -0.86]], B: [[0.38, -0.30], [0.48, -0.53], [0.42, -0.76], [0.18, -0.9]], bulge: t => [0, -0.07 * (1 - t) - (0.06 + extraV * 0.5) * t], layer: 'front', shade: 1, jag: 0.12, amp: amp * 0.6, freq, ramp: 0.3, sheen: 1, dens: 0.8 });
+  if (cut.sp === 'bun' || cut.sp === 'tail') {
+   for (const s of [-1, 1]) out.push({ A: [[s * 0.47, 0.0], [s * 0.515, -0.2], [s * 0.46, -0.48], [s * 0.26, -0.68], [s * 0.01, -0.745]], B: [[0, -0.39], [s * 0.005, -0.55], [s * 0.01, -0.745]], bulge: t => [s * 0.07 * (1 - t), -0.135 * (1 - t)], layer: 'front', shade: 1, jag: 0, amp: 0.002, freq: 2, ramp: 0, sheen: 1, dens: 0.7 });
+   if (cut.sp === 'bun') out.push({ kind: 'bun', cx: 0, cy: -0.86 - extraV * 0.3, r: 0.2 + extraS * 0.3, layer: 'front' });
+   else out.push({ A: [[0.18, -0.68], [0.5, -0.42], [0.6, 0.25], [0.56, 0.95 + look.len * 0.6]], B: [[0.24, -0.6], [0.44, -0.3], [0.46, 0.3], [0.41, 0.9 + look.len * 0.6]], layer: 'back', shade: 0.75, jag: 0.25, amp: Math.max(amp, 0.01), freq, ramp: 0.3, dens: 0.5 });
+  }
+ }
+ const fr = look.on.fringe ? look.fringe : 'nessuna';
+ const noFr = look.on.cut && ['buzz', 'ciuffo', 'chignon', 'coda'].includes(look.cut);
+ if (fr !== 'nessuna' && !noFr) {
+  const fp = { layer: 'front', shade: 1.02, amp: amp * 0.5, freq: freq * 0.6, ramp: 0.2, sheen: 0.6, dens: 0.55, fr: 1 };
+  if (fr === 'dritta') out.push({ ...fp, A: [[-0.30, -0.62], [-0.39, -0.38], [-0.39, -0.12]], B: [[0.30, -0.62], [0.39, -0.38], [0.39, -0.12]], bulge: t => [0, -0.05 * (1 - t) + 0.015 * t], jag: 0.08 });
+  if (fr === 'laterale') out.push({ ...fp, A: [[-0.16, -0.68], [-0.24, -0.42], [-0.31, -0.24]], B: [[0.1, -0.70], [0.32, -0.44], [0.45, -0.05]], bulge: t => [0.03 * t, 0.05 * t], jag: 0.1 });
+  if (fr === 'tendina') for (const s of [-1, 1]) out.push({ ...fp, A: [[0, -0.66], [s * 0.03, -0.40], [s * 0.2, -0.22], [s * 0.41, 0.02]], B: [[s * 0.06, -0.70], [s * 0.26, -0.52], [s * 0.43, -0.3], [s * 0.49, -0.02]], jag: 0.1 });
+ }
+ return out;
+}
+
+/* ---------- colore ciocca ---------- */
+function makeColorFn(look, base, glight) {
+ const sf = hex2rgb(look.sfColor), it = look.sfInt, type = look.on.sfum ? look.sfum : 'nessuna';
+ return (t, f, r, k) => {
+  let w = 0;
+  if (type === 'balayage') w = sstep(0.3, 1, t) * (0.35 + 0.65 * sstep(0.45, 0.6, Math.sin(f * 23 + r * 2) * 0.5 + 0.5));
+  else if (type === 'shatush') w = sstep(0.25, 0.9, t + (r - 0.5) * 0.25);
+  else if (type === 'meches') w = ((f * 11 + r * 0.25) % 1 < 0.33 ? 0.95 : 0) * sstep(0, 0.12, t);
+  else if (type === 'sole') w = (r > 0.72 ? 0.9 : 0) * (0.55 + 0.45 * t);
+  else if (type === 'punte') w = sstep(0.74, 0.86, t);
+  w *= it;
+  let c0 = lerp(base[0], sf[0], w), c1 = lerp(base[1], sf[1], w), c2 = lerp(base[2], sf[2], w);
+  const sheen = k.sheen ? 0.22 * k.sheen * Math.exp(-(((t - 0.22) / 0.1) ** 2)) : 0;
+  const m = k.m * glight * (t < 0.07 ? 0.82 + t * 2.5 : 1) * (1 + sheen) * (0.9 + 0.2 * r);
+  const add = k.add || 0;
+  return `rgb(${clamp(c0 * m + add, 0, 255) | 0},${clamp(c1 * m + add, 0, 255) | 0},${clamp(c2 * m + add, 0, 255) | 0})`;
+ };
+}
+const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+function drawPiece(c, pc, colFn, lite) {
+ if (pc.kind === 'bun') {
+  const g = c.createRadialGradient(pc.cx - pc.r * 0.3, pc.cy - pc.r * 0.3, pc.r * 0.1, pc.cx, pc.cy, pc.r);
+  g.addColorStop(0, colFn(0.3, 0.5, 0.5, { m: 1.15 })); g.addColorStop(1, colFn(0.3, 0.5, 0.5, { m: 0.6 }));
+  c.fillStyle = g; c.beginPath(); c.arc(pc.cx, pc.cy, pc.r, 0, Math.PI * 2); c.fill();
+  const n = lite ? 25 : 120; c.lineWidth = 0.006;
+  for (let i = 0; i < n; i++) { const rr = pc.r * (0.15 + 0.85 * rnd(i)), a0 = rnd(i + 9) * 6.28; c.strokeStyle = colFn(0.4, rnd(i), rnd(i + 3), { m: rnd(i + 5) > 0.5 ? 1.3 : 0.7 }); c.globalAlpha = 0.5; c.beginPath(); c.arc(pc.cx, pc.cy, rr, a0, a0 + 1.2 + rnd(i + 2) * 2); c.stroke(); }
+  c.globalAlpha = 1; return;
+ }
+ const N = 28, A = resample(pc.A, N), B = resample(pc.B, N);
+ const bulge = pc.bulge;
+ const P = (t, f) => {
+  const i = clamp(t, 0, 1) * (N - 1), i0 = Math.min(N - 2, Math.floor(i)), fr = i - i0;
+  const ax = lerp(A[i0][0], A[i0 + 1][0], fr), ay = lerp(A[i0][1], A[i0 + 1][1], fr), bx = lerp(B[i0][0], B[i0 + 1][0], fr), by = lerp(B[i0][1], B[i0 + 1][1], fr);
+  let x = lerp(ax, bx, f), y = lerp(ay, by, f);
+  if (bulge) { const [gx, gy] = bulge(t), s = Math.sin(Math.PI * f); x += gx * s; y += gy * s; }
+  return [x, y];
+ };
+ const jag = pc.jag || 0, tEnd = f => 1 - jag * (0.5 + 0.5 * Math.sin(f * 37.1 + 1.3) * Math.sin(f * 13.7 + 0.4));
+ // silhouette
+ c.beginPath();
+ for (let k = 0; k <= 24; k++) { const [x, y] = P(k / 24, 0); k ? c.lineTo(x, y) : c.moveTo(x, y); }
+ for (let k = 0; k <= 20; k++) { const f = k / 20, [x, y] = P(tEnd(f), f); c.lineTo(x, y); }
+ for (let k = 24; k >= 0; k--) { const [x, y] = P(k / 24, 1); c.lineTo(x, y); }
+ for (let k = 20; k >= 0; k--) { const [x, y] = P(0, k / 20); c.lineTo(x, y); }
+ c.closePath();
+ if (pc.kind === 'buzz') {
+  c.save(); c.clip();
+  c.fillStyle = colFn(0.3, 0.5, 0.5, { m: 0.85 }); c.globalAlpha = 0.62; c.fill();
+  const n = lite ? 300 : 2600;
+  for (let i = 0; i < n; i++) { const x = -0.55 + 1.1 * rnd(i), y = -0.78 + 0.82 * rnd(i + 0.37); c.globalAlpha = 0.35 + 0.4 * rnd(i + 2); c.fillStyle = colFn(0.3, 0.5, rnd(i + 4), { m: rnd(i + 1) > 0.5 ? 0.55 : 1.1 }); c.fillRect(x, y, 0.006, 0.009); }
+  c.restore(); c.globalAlpha = 1; return;
+ }
+ c.fillStyle = colFn(0.5, 0.5, 0.5, { m: 0.62 * pc.shade }); c.fill();
+ const amp = pc.amp || 0, freq = pc.freq || 2, ramp = pc.ramp ?? 0.3, dens = (pc.dens || 1) * (lite ? 0.25 : 1);
+ const strand = (f, r, segs, lw, k, alpha) => {
+  const te = tEnd(f) * (k.short ? 0.6 + 0.4 * r : 1), ph = f * 6.3 + r * 3;
+  let prev = null; c.lineWidth = lw; c.globalAlpha = alpha;
+  for (let s = 0; s <= segs; s++) {
+   const t = te * s / segs, p = P(t, f), q = P(t + 0.01, f);
+   let dx = q[0] - p[0], dy = q[1] - p[1]; const dl = Math.hypot(dx, dy) || 1;
+   const wv = amp * Math.sin(6.283 * freq * t + ph) * sstep(ramp * 0.6, ramp + 0.15, t);
+   const pt = [p[0] - dy / dl * wv, p[1] + dx / dl * wv];
+   if (prev) { c.strokeStyle = colFn(t, f, r, k); c.beginPath(); c.moveTo(prev[0], prev[1]); c.lineTo(pt[0], pt[1]); c.stroke(); }
+   prev = pt;
+  }
+ };
+ c.lineCap = 'round';
+ const nCov = Math.round(70 * dens), nDet = Math.round(300 * dens);
+ for (let i = 0; i < nCov; i++) { const f = (i + 0.5) / nCov, r = rnd(i * 1.7 + pc.A.length); strand(f, r, 10, 0.03, { m: 0.92 * pc.shade, sheen: pc.sheen }, 0.95); }
+ for (let i = 0; i < nDet; i++) { const f = rnd(i + 0.123), r = rnd(i + 7.7); strand(f, r, 14, 0.0045, { m: (r > 0.5 ? 1.28 : 0.68) * pc.shade, sheen: pc.sheen, short: i % 7 === 0 }, 0.55); }
+ c.globalAlpha = 1;
+}
+
+/* ---------- soggetto (foto o manichino) ---------- */
+function newCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+function toUnit(F) { const ca = Math.cos(F.a), sa = Math.sin(F.a); return (X, Y) => { const dx = X - F.cx, dy = Y - F.cy; return [(dx * ca + dy * sa) / F.u, (-dx * sa + dy * ca) / F.u]; }; }
+function unitXf(c, F, k = 1) { const ca = Math.cos(F.a), sa = Math.sin(F.a), u = F.u * k; c.setTransform(u * ca, u * sa, -u * sa, u * ca, F.cx * k, F.cy * k); }
+
+function computeLayers(sub, opt = {}) {
+ const { W, H, F } = sub, oc = sub.orig.getContext('2d', { willReadFrequently: true });
+ const sc = (opt.grid || 360) / Math.max(W, H), gw = Math.round(W * sc), gh = Math.round(H * sc);
+ if (!sub._sm || sub._sm.width !== gw || sub._sm.height !== gh) sub._sm = newCanvas(gw, gh);
+ const sm = sub._sm, sx = sm.getContext('2d', { willReadFrequently: true });
+ sx.drawImage(sub.orig, 0, 0, gw, gh); const px = sx.getImageData(0, 0, gw, gh).data;
+ const U = toUnit({ cx: F.cx * sc, cy: F.cy * sc, u: F.u * sc, a: F.a });
+ const n = gw * gh, P = new Float32Array(n), Hm = new Float32Array(n), UX = new Float32Array(n), UY = new Float32Array(n);
+ for (let y = 0, i = 0; y < gh; y++) for (let x = 0; x < gw; x++, i++) { const [ux, uy] = U(x + 0.5, y + 0.5); UX[i] = ux; UY[i] = uy; }
+ if (sub.seg) {
+  const { data, w, h } = sub.seg;
+  for (let y = 0, i = 0; y < gh; y++) for (let x = 0; x < gw; x++, i++) { const sxp = Math.min(w - 1, (x + 0.5) / gw * w | 0), syp = Math.min(h - 1, (y + 0.5) / gh * h | 0); P[i] = data[syp * w + sxp]; }
+ } else {
+  for (let i = 0; i < n; i++) { const x = UX[i], y = UY[i]; const head = ((x / 0.66) ** 2 + ((y + 0.02) / 0.88) ** 2); const neck = Math.abs(x) < 0.27 && y > 0.4 && y < 1.3 ? 1 : 0; const sh = y > 1.02 && Math.abs(x) < 0.9 + (y - 1.02) * 1.6 ? 1 : 0; P[i] = Math.max(sstep(1.1, 0.9, head), neck, sh); }
+ }
+ // skin model (kept between live frames)
+ let M = opt.keepModel && sub.model ? sub.model : null;
+ if (!M) {
+ let sY = 0, sY2 = 0, sCb = 0, sCr = 0, sCb2 = 0, sCr2 = 0, sR = 0, sG = 0, sB = 0, sc0 = 0;
+ for (let i = 0; i < n; i++) {
+  const x = UX[i], y = UY[i];
+  if ((Math.hypot(Math.abs(x) - 0.21, y - 0.28) < 0.075) || Math.hypot(x, y - 0.1) < 0.045) {
+   const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2], cb = 128 - 0.1687 * r - 0.3313 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.4187 * g - 0.0813 * b;
+   const yy = 0.299 * r + 0.587 * g + 0.114 * b; sY += yy; sY2 += yy * yy; sCb += cb; sCr += cr; sCb2 += cb * cb; sCr2 += cr * cr; sR += r; sG += g; sB += b; sc0++;
+  }
+ }
+ sc0 = Math.max(sc0, 1);
+ const mCb = sCb / sc0, mCr = sCr / sc0, dCb = Math.max(4, Math.sqrt(Math.max(0, sCb2 / sc0 - mCb * mCb))) * 2.6, dCr = Math.max(4, Math.sqrt(Math.max(0, sCr2 / sc0 - mCr * mCr))) * 2.6;
+ const skin = [sR / sc0, sG / sc0, sB / sc0], mY = sY / sc0, dY = clamp(Math.sqrt(Math.max(0, sY2 / sc0 - mY * mY)) * 1.5, 14, 32);
+ M = { mCb, mCr, dCb, dCr, skin, mY, dY };
+ }
+ const { mCb, mCr, dCb, dCr, skin, mY, dY } = M;
+ const skinL = new Float32Array(n);
+ for (let i = 0; i < n; i++) { const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2], cb = 128 - 0.1687 * r - 0.3313 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.4187 * g - 0.0813 * b; const yy = 0.299 * r + 0.587 * g + 0.114 * b; skinL[i] = Math.exp(-0.5 * (((cb - mCb) / dCb) ** 2 + ((cr - mCr) / dCr) ** 2 + ((yy - mY) / dY) ** 2)); }
+ // hair model
+ if (!M.hm) {
+  let hs = [0, 0, 0], hq = [0, 0, 0], hc = 0;
+  for (let i = 0; i < n; i++) { const x = UX[i], y = UY[i]; if (y > -0.66 && y < -0.42 && Math.abs(x) < 0.26 && P[i] > 0.7 && skinL[i] < 0.25) { for (let k = 0; k < 3; k++) { const v = px[i * 4 + k]; hs[k] += v; hq[k] += v * v; } hc++; } }
+  if (hc < 25 * (gw * gh) / 100000 + 8) for (let i = 0; i < n; i++) { const x = UX[i], y = UY[i]; if (y > -0.5 && y < -0.15 && Math.abs(x) > 0.44 && Math.abs(x) < 0.62 && P[i] > 0.7 && skinL[i] < 0.25) { for (let k = 0; k < 3; k++) { const v = px[i * 4 + k]; hs[k] += v; hq[k] += v * v; } hc++; } }
+  M.hairPresent = hc > 25 * (gw * gh) / 100000 + 8;
+  M.hm = hs.map(v => v / Math.max(hc, 1)); M.hd = hq.map((v, k) => Math.max(20, Math.sqrt(Math.max(0, v / Math.max(hc, 1) - M.hm[k] ** 2)) * 1.8));
+  sub.model = M;
+ }
+ const { hairPresent, hm, hd } = M;
+ for (let i = 0; i < n; i++) {
+  if (!hairPresent) break;
+  const x = UX[i], y = UY[i];
+  if (y < -1.5 || y > 1.9 || Math.abs(x) > 1.5 || (y > 0.66 && Math.abs(x) < 0.27) || (y > 0.42 && Math.abs(x) < 0.38)) continue;
+  const face = y > -0.14 ? sstep(1.05, 0.85, (x / 0.41) ** 2 + ((y - 0.13) / 0.57) ** 2) : 0;
+  let d2 = 0; for (let k = 0; k < 3; k++) d2 += ((px[i * 4 + k] - hm[k]) / hd[k]) ** 2;
+  const colL = Math.exp(-0.5 * d2 / 3);
+  const ct = sub.seg ? (y > 0.2 ? colL : Math.max(colL, 0.55)) : colL;
+  Hm[i] = P[i] * (1 - face) * (1 - 0.92 * skinL[i]) * ct;
+ }
+ // blur ×2
+ const tmp = new Float32Array(n);
+ for (let pass = 0; pass < 2; pass++) {
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { let s = 0, c = 0; for (let k = -1; k <= 1; k++) { const xx = x + k; if (xx >= 0 && xx < gw) { s += Hm[y * gw + xx]; c++; } } tmp[y * gw + x] = s / c; }
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { let s = 0, c = 0; for (let k = -1; k <= 1; k++) { const yy = y + k; if (yy >= 0 && yy < gh) { s += tmp[yy * gw + x]; c++; } } Hm[y * gw + x] = s / c; }
+ }
+ for (let i = 0; i < n; i++) Hm[i] = sstep(0.1, 0.38, Hm[i]);
+ if (opt.live) { const pv = sub._prevHm; if (pv && pv.length === n) for (let i = 0; i < n; i++) Hm[i] = 0.55 * Hm[i] + 0.45 * pv[i]; sub._prevHm = Hm.slice(); }
+ // below the cheeks, hair must hang from hair above it
+ for (let y = 1; y < gh; y++) for (let x = 0; x < gw; x++) {
+  const i = y * gw + x; if (UY[i] < 0.3) continue;
+  const j = i - gw; let m = Hm[j]; if (x > 0) m = Math.max(m, Hm[j - 1]); if (x < gw - 1) m = Math.max(m, Hm[j + 1]);
+  Hm[i] = Math.min(Hm[i], m * 0.995);
+ }
+ // inpaint (push-pull) of hair region from the rest
+ const levels = []; let lw = gw, lh = gh;
+ let col = new Float32Array(n * 3), wt = new Float32Array(n);
+ for (let i = 0; i < n; i++) { const w = (1 - Hm[i]) ** 2 * (Hm[i] < 0.05 ? 1 : 0.3); wt[i] = w; col[i * 3] = px[i * 4] * w; col[i * 3 + 1] = px[i * 4 + 1] * w; col[i * 3 + 2] = px[i * 4 + 2] * w; }
+ levels.push({ w: lw, h: lh, col, wt });
+ while (lw > 2 || lh > 2) {
+  const nw = Math.max(1, Math.ceil(lw / 2)), nh = Math.max(1, Math.ceil(lh / 2)), nc = new Float32Array(nw * nh * 3), nwt = new Float32Array(nw * nh);
+  for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) { const j = (y >> 1) * nw + (x >> 1), i = y * lw + x; nwt[j] += wt[i]; nc[j * 3] += col[i * 3]; nc[j * 3 + 1] += col[i * 3 + 1]; nc[j * 3 + 2] += col[i * 3 + 2]; }
+  for (let j = 0; j < nw * nh; j++) { nwt[j] /= 4; nc[j * 3] /= 4; nc[j * 3 + 1] /= 4; nc[j * 3 + 2] /= 4; }
+  levels.push({ w: nw, h: nh, col: nc, wt: nwt }); lw = nw; lh = nh; col = nc; wt = nwt;
+ }
+ // pull: normalise and fill from coarser
+ let up = null;
+ for (let L = levels.length - 1; L >= 0; L--) {
+  const { w, h, col: cc, wt: ww } = levels[L], res = new Float32Array(w * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+   const i = y * w + x, a = clamp(ww[i] * 3, 0, 1);
+   let r = 0, g = 0, b = 0;
+   if (up) {
+    const pw = up.w, ph = up.h, fx = clamp((x + 0.5) / 2 - 0.5, 0, pw - 1), fy = clamp((y + 0.5) / 2 - 0.5, 0, ph - 1), x0 = fx | 0, y0 = fy | 0, x1 = Math.min(pw - 1, x0 + 1), y1 = Math.min(ph - 1, y0 + 1), ax = fx - x0, ay = fy - y0, R = up.res;
+    const q = (k) => lerp(lerp(R[(y0 * pw + x0) * 3 + k], R[(y0 * pw + x1) * 3 + k], ax), lerp(R[(y1 * pw + x0) * 3 + k], R[(y1 * pw + x1) * 3 + k], ax), ay);
+    r = q(0); g = q(1); b = q(2);
+   }
+   const wv = ww[i] || 1e-6;
+   res[i * 3] = ww[i] > 0 ? lerp(r, cc[i * 3] / wv, a) : r; res[i * 3 + 1] = ww[i] > 0 ? lerp(g, cc[i * 3 + 1] / wv, a) : g; res[i * 3 + 2] = ww[i] > 0 ? lerp(b, cc[i * 3 + 2] / wv, a) : b;
+  }
+  up = { w, h, res };
+ }
+ const plate = up.res;
+ // full-res layers
+ const od = oc.getImageData(0, 0, W, H), o = od.data;
+ if (!sub._cid || sub._cid.width !== W || sub._cid.height !== H) { sub._cid = new ImageData(W, H); sub._bid = new ImageData(W, H); sub._hairA = new Float32Array(W * H); }
+ const clean = sub._cid, cd = clean.data, body = sub._bid, bd = body.data;
+ const Uf = toUnit(F);
+ const samp = (A, gx, gy) => { const x0 = clamp(gx | 0, 0, gw - 1), y0 = clamp(gy | 0, 0, gh - 1), x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), fx = gx - x0, fy = gy - y0; return lerp(lerp(A[y0 * gw + x0], A[y0 * gw + x1], fx), lerp(A[y1 * gw + x0], A[y1 * gw + x1], fx), fy); };
+ let bx0 = W, by0 = H, bx1 = 0, by1 = 0;
+ const hairA = sub._hairA;
+ for (let y = 0, i = 0; y < H; y++) {
+  const gy = clamp((y + 0.5) * sc - 0.5, 0, gh - 1);
+  for (let x = 0; x < W; x++, i++) {
+   const gx = clamp((x + 0.5) * sc - 0.5, 0, gw - 1);
+   const p = samp(P, gx, gy), h = hairPresent ? samp(Hm, gx, gy) : 0; hairA[i] = h;
+   const j = i * 4;
+   if (h > 0.02) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+   if (h < 0.004) { cd[j] = o[j]; cd[j + 1] = o[j + 1]; cd[j + 2] = o[j + 2]; cd[j + 3] = 255; bd[j] = o[j]; bd[j + 1] = o[j + 1]; bd[j + 2] = o[j + 2]; bd[j + 3] = p * 255; continue; }
+   const [ux, uy] = Uf(x, y);
+   const e = (ux / 0.5) ** 2 + ((uy + 0.1) / 0.63) ** 2, skull = sstep(1.08, 0.9, e) * sstep(0.08, -0.04, uy);
+   const hOut = h * (1 - skull), hIn = h * skull;
+   const sh = (0.8 + 0.22 * Math.sqrt(Math.max(0, 1 - e))) * (1 + 0.05 * clamp(-uy - 0.45, 0, 1)) * (0.97 + 0.06 * rnd(i));
+   const x0 = gx | 0, y0 = gy | 0, x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), ax = gx - x0, ay = gy - y0;
+   for (let k = 0; k < 3; k++) { const pv = lerp(lerp(plate[(y0 * gw + x0) * 3 + k], plate[(y0 * gw + x1) * 3 + k], ax), lerp(plate[(y1 * gw + x0) * 3 + k], plate[(y1 * gw + x1) * 3 + k], ax), ay); cd[j + k] = o[j + k] * (1 - hOut - hIn) + pv * hOut + skin[k] * sh * hIn; }
+   cd[j + 3] = 255;
+   bd[j] = cd[j]; bd[j + 1] = cd[j + 1]; bd[j + 2] = cd[j + 2]; bd[j + 3] = p * (1 - hOut) * 255;
+  }
+ }
+ if (!sub.clean || sub.clean.width !== W || sub.clean.height !== H) { sub.clean = newCanvas(W, H); sub.body = newCanvas(W, H); }
+ sub.clean.getContext('2d').putImageData(clean, 0, 0); sub.body.getContext('2d').putImageData(body, 0, 0);
+ // recolor data for "i miei capelli"
+ if (opt.rc === false) sub.rc = null;
+ else if (bx1 > bx0) {
+  const w = bx1 - bx0 + 1, h = by1 - by0 + 1, A = new Float32Array(w * h), T = new Float32Array(w * h), Sx = new Float32Array(w * h);
+  let yTop = 9, yBot = -9, Ls = 0, Lc = 0;
+  for (let i = 0; i < n; i++) if (Hm[i] > 0.3) { yTop = Math.min(yTop, UY[i]); yBot = Math.max(yBot, UY[i]); }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+   const X = x + bx0, Y = y + by0, i = Y * W + X, k = y * w + x; A[k] = hairA[i];
+   const [ux, uy] = Uf(X, Y); T[k] = clamp((uy - yTop) / Math.max(0.2, yBot - yTop), 0, 1); Sx[k] = ux;
+   if (A[k] > 0.5) { Ls += 0.299 * o[i * 4] + 0.587 * o[i * 4 + 1] + 0.114 * o[i * 4 + 2]; Lc++; }
+  }
+  sub.rc = { x0: bx0, y0: by0, w, h, A, T, Sx, Lref: Math.max(18, Ls / Math.max(1, Lc)) };
+ } else sub.rc = null;
+ sub.skin = skin; sub.hairPresent = hairPresent;
+ sub.natural = hairPresent ? hm.map(v => v | 0) : [92, 58, 34];
+ const sl = (0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2]) / 255;
+ sub.glight = clamp(0.55 + sl * 0.7, 0.75, 1.12);
+}
+
+/* ---------- render ---------- */
+function render(sub, look, ctx, opts = {}) {
+ const { W, H, F } = sub, k = ctx.canvas.width / W;
+ ctx.setTransform(1, 0, 0, 1, 0, 0);
+ if (opts.before) { ctx.drawImage(sub.orig, 0, 0, ctx.canvas.width, ctx.canvas.height); return; }
+ const base = look.on.color && look.color ? hex2rgb(look.color) : sub.natural;
+ const colFn = makeColorFn(look, base, sub.glight);
+ const pieces = buildPieces(look), synthCut = look.on.cut && look.cut !== 'originale';
+ const lite = !!opts.lite;
+ const spr = opts.sprite ? hairSprites(look, base, sub.glight) : null;
+ const drawSpr = (c, cv) => { c.drawImage(cv, -SPR.ox / SPR.su, -SPR.oy / SPR.su, cv.width / SPR.su, cv.height / SPR.su); };
+ if (synthCut) {
+  ctx.drawImage(sub.clean, 0, 0, ctx.canvas.width, ctx.canvas.height);
+  unitXf(ctx, F, k);
+  if (spr) { if (spr.back) drawSpr(ctx, spr.back); } else for (const pc of pieces) if (pc.layer === 'back') drawPiece(ctx, pc, colFn, lite);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(sub.body, 0, 0, ctx.canvas.width, ctx.canvas.height);
+ } else {
+  ctx.drawImage(sub.orig, 0, 0, ctx.canvas.width, ctx.canvas.height);
+  const wantC = look.on.color && look.color, wantS = look.on.sfum && look.sfum !== 'nessuna';
+  if (sub.rc && (wantC || wantS)) recolor(sub, look, ctx, k);
+ }
+ const front = pieces.filter(p => p.layer === 'front');
+ if (spr) {
+  if (spr.front) { ctx.save(); unitXf(ctx, F, k); ctx.shadowColor = 'rgba(30,10,5,0.45)'; ctx.shadowBlur = F.u * 0.035 * k; ctx.shadowOffsetY = F.u * 0.012 * k; drawSpr(ctx, spr.front); ctx.restore(); }
+ } else if (front.length) {
+  const hc = newCanvas(ctx.canvas.width, ctx.canvas.height), hx = hc.getContext('2d');
+  unitXf(hx, F, k); for (const pc of front) drawPiece(hx, pc, colFn, lite);
+  hx.setTransform(1, 0, 0, 1, 0, 0); hx.globalCompositeOperation = 'source-atop';
+  const [x0, y0] = [F.cx * k, (F.cy - F.u * 0.8) * k], g = hx.createLinearGradient(x0 - F.u * 0.5 * k, y0, x0 + F.u * 0.4 * k, y0 + F.u * 1.6 * k);
+  g.addColorStop(0, 'rgba(255,255,255,0.07)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.18)');
+  hx.fillStyle = g; hx.fillRect(0, 0, hc.width, hc.height);
+  ctx.save(); ctx.shadowColor = 'rgba(30,10,5,0.45)'; ctx.shadowBlur = F.u * 0.035 * k; ctx.shadowOffsetY = F.u * 0.012 * k;
+  ctx.drawImage(hc, 0, 0); ctx.restore();
+ }
+}
+
+/* hair drawn once per look in face units, reused on every video frame */
+const SPR = { su: 220, ox: 1.7 * 220, oy: 1.45 * 220, w: 3.4 * 220, h: 3.9 * 220 }, sprCache = new Map();
+function hairSprites(look, base, gl) {
+ const key = JSON.stringify(look) + base.map(v => v >> 4).join() + Math.round(gl * 10);
+ if (sprCache.has(key)) return sprCache.get(key);
+ const colFn = makeColorFn(look, base, gl), pieces = buildPieces(look), out = {};
+ for (const layer of ['back', 'front']) {
+  const ps = pieces.filter(p => p.layer === layer); if (!ps.length) continue;
+  const c = newCanvas(SPR.w, SPR.h), x = c.getContext('2d');
+  x.setTransform(SPR.su, 0, 0, SPR.su, SPR.ox, SPR.oy);
+  for (const pc of ps) drawPiece(x, pc, colFn, false);
+  if (layer === 'front') {
+   x.globalCompositeOperation = 'source-atop';
+   const g = x.createLinearGradient(-0.5, -0.8, 0.4, 0.8); g.addColorStop(0, 'rgba(255,255,255,0.07)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.18)');
+   x.fillStyle = g; x.fillRect(-2, -2, 4, 5);
+  }
+  out[layer] = c;
+ }
+ if (sprCache.size > 6) sprCache.delete(sprCache.keys().next().value);
+ sprCache.set(key, out); return out;
+}
+
+function recolor(sub, look, ctx, k) {
+ const rc = sub.rc, oc = sub.orig.getContext('2d'), src = oc.getImageData(rc.x0, rc.y0, rc.w, rc.h), d = src.data;
+ const C = look.on.color && look.color ? hex2rgb(look.color) : null, sf = hex2rgb(look.sfColor), it = look.sfInt, type = look.on.sfum ? look.sfum : 'nessuna';
+ for (let i = 0, n = rc.w * rc.h; i < n; i++) {
+  const a = rc.A[i]; if (a < 0.01) { d[i * 4 + 3] = 0; continue; }
+  const j = i * 4, r = d[j], g = d[j + 1], b = d[j + 2], L = (0.299 * r + 0.587 * g + 0.114 * b) / rc.Lref, t = rc.T[i];
+  const ratio = clamp(Math.pow(L, 0.85), 0, 2.2);
+  let cr = C ? C[0] * ratio : r, cg = C ? C[1] * ratio : g, cb = C ? C[2] * ratio : b;
+  let w = 0;
+  if (type !== 'nessuna') {
+   const st = 0.5 + 0.5 * Math.sin(rc.Sx[i] * 48 + Math.sin(t * 5) * 1.5), n2 = 0.5 + 0.5 * Math.sin(rc.Sx[i] * 131 + t * 9);
+   if (type === 'balayage') w = sstep(0.3, 1, t) * (0.35 + 0.65 * sstep(0.4, 0.7, st));
+   else if (type === 'shatush') w = sstep(0.25, 0.9, t + (n2 - 0.5) * 0.2);
+   else if (type === 'meches') w = sstep(0.62, 0.72, st) * sstep(0, 0.1, t);
+   else if (type === 'sole') w = sstep(0.8, 0.9, n2) * (0.6 + 0.4 * t);
+   else if (type === 'punte') w = sstep(0.72, 0.84, t);
+   w *= it;
+   const lr = clamp(Math.pow(L, 0.6), 0.5, 1.6);
+   cr = lerp(cr, sf[0] * lr, w); cg = lerp(cg, sf[1] * lr, w); cb = lerp(cb, sf[2] * lr, w);
+  }
+  const al = C ? 1 : sstep(0, 0.15, w);
+  d[j] = clamp(cr, 0, 255); d[j + 1] = clamp(cg, 0, 255); d[j + 2] = clamp(cb, 0, 255); d[j + 3] = clamp(a * al * 255, 0, 255);
+ }
+ const tc = newCanvas(rc.w, rc.h); tc.getContext('2d').putImageData(src, 0, 0);
+ ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(tc, rc.x0 * k, rc.y0 * k, rc.w * k, rc.h * k);
+}
+
+/* ---------- manichino ---------- */
+function makeMannequin(W = 720, H = 960, withHair = true) {
+ const F = { cx: W / 2, cy: H * 0.42, u: W * 0.42, a: 0 };
+ const orig = newCanvas(W, H), c = orig.getContext('2d');
+ const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#d9c6bd'); g.addColorStop(1, '#b49a90'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+ const pm = newCanvas(W, H), p = pm.getContext('2d');
+ const fig = (x, fill) => {
+  unitXf(x, F);
+  x.fillStyle = fill || '#3d6f73'; x.beginPath(); x.moveTo(-1.3, 2.2); x.bezierCurveTo(-1.25, 1.2, -0.7, 1.05, -0.25, 0.98); x.lineTo(0.25, 0.98); x.bezierCurveTo(0.7, 1.05, 1.25, 1.2, 1.3, 2.2); x.closePath(); x.fill();
+  x.fillStyle = fill || '#d29f84'; x.beginPath(); x.moveTo(-0.22, 0.5); x.lineTo(-0.24, 1.0); x.quadraticCurveTo(0, 1.12, 0.24, 1.0); x.lineTo(0.22, 0.5); x.fill();
+  x.fillStyle = fill || '#e2b398'; x.beginPath(); x.ellipse(0, -0.1, 0.5, 0.63, 0, Math.PI, 0); x.ellipse(0, 0.0, 0.5, 0.1, 0, 0, Math.PI); x.fill();
+  x.beginPath(); x.ellipse(0, 0.13, 0.42, 0.58, 0, 0, Math.PI * 2); x.fill();
+  for (const s of [-1, 1]) { x.beginPath(); x.ellipse(s * 0.47, 0.1, 0.07, 0.13, 0, 0, Math.PI * 2); x.fill(); }
+ };
+ const hairLook = { ...defLook(), cut: 'lob', color: '#3b2417' };
+ const hairCol = makeColorFn(hairLook, hex2rgb('#3b2417'), 1), hairPs = withHair ? buildPieces(hairLook) : [];
+ const hairPass = layer => { for (const pc of hairPs) if (pc.layer === layer) { unitXf(c, F); drawPiece(c, pc, hairCol, false); unitXf(p, F); drawPiece(p, pc, () => '#fff', true); } };
+ hairPass('back');
+ fig(c); fig(p, '#fff');
+ unitXf(c, F);
+ c.fillStyle = 'rgba(160,90,70,0.25)'; c.beginPath(); c.ellipse(0, 0.62, 0.3, 0.12, 0, 0, Math.PI * 2); c.fill();
+ for (const s of [-1, 1]) {
+  c.fillStyle = '#fff'; c.beginPath(); c.ellipse(s * 0.2, 0, 0.075, 0.035, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#4a3326'; c.beginPath(); c.arc(s * 0.2, 0, 0.03, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#4b3022'; c.lineWidth = 0.025; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * 0.11, -0.09); c.quadraticCurveTo(s * 0.2, -0.13, s * 0.3, -0.08); c.stroke();
+  c.fillStyle = 'rgba(220,120,110,0.18)'; c.beginPath(); c.arc(s * 0.24, 0.27, 0.08, 0, Math.PI * 2); c.fill();
+ }
+ c.strokeStyle = 'rgba(120,70,50,0.5)'; c.lineWidth = 0.014; c.beginPath(); c.moveTo(0.02, 0.05); c.quadraticCurveTo(0.06, 0.2, -0.03, 0.24); c.stroke();
+ c.fillStyle = '#b8605c'; c.beginPath(); c.moveTo(-0.11, 0.42); c.quadraticCurveTo(0, 0.38, 0.11, 0.42); c.quadraticCurveTo(0, 0.5, -0.11, 0.42); c.fill();
+ const sub = { W, H, F, orig, seg: null, demo: true };
+ hairPass('front');
+ c.setTransform(1, 0, 0, 1, 0, 0); p.setTransform(1, 0, 0, 1, 0, 0);
+ const md = p.getImageData(0, 0, W, H).data, seg = new Float32Array(W * H);
+ for (let i = 0; i < W * H; i++) seg[i] = md[i * 4 + 3] / 255 * (md[i * 4] / 255);
+ sub.seg = { data: seg, w: W, h: H };
+ return sub;
+}
+
+/* ---------- riconoscimento (MediaPipe locale) ---------- */
+let visionP = null;
+function initVision() {
+ if (visionP) return visionP;
+ visionP = (async () => {
+  const V = await import('./vision.js'), M = await import('./models.js');
+  const b64 = t => Uint8Array.from(atob(t), ch => ch.charCodeAt(0));
+  const base = new URL('./', location.href).href;
+  const fs = await V.FilesetResolver.forVisionTasks(base + 'wasm');
+  const fd = await V.FaceDetector.createFromOptions(fs, { baseOptions: { modelAssetBuffer: b64(M.FD), delegate: 'CPU' }, runningMode: 'IMAGE', minDetectionConfidence: 0.35 });
+  const sg = await V.ImageSegmenter.createFromOptions(fs, { baseOptions: { modelAssetBuffer: b64(M.SEG), delegate: 'CPU' }, runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false });
+  return { fd, sg };
+ })();
+ visionP.catch(e => console.warn('vision', e));
+ return visionP;
+}
+
+function faceFromDet(det, W, H) {
+ const kp = det.keypoints.map(k => [k.x * W, k.y * H]);
+ const eyes = [kp[0], kp[1]].sort((a, b) => a[0] - b[0]);
+ const eyeD = Math.hypot(eyes[1][0] - eyes[0][0], eyes[1][1] - eyes[0][1]);
+ const earD = Math.hypot(kp[4][0] - kp[5][0], kp[4][1] - kp[5][1]);
+ let u = eyeD / 0.42; const q = earD / eyeD; if (q > 1.6 && q < 3.2) u = (u + earD / 0.93) / 2;
+ return { cx: (eyes[0][0] + eyes[1][0]) / 2, cy: (eyes[0][1] + eyes[1][1]) / 2, u, a: Math.atan2(eyes[1][1] - eyes[0][1], eyes[1][0] - eyes[0][0]) };
+}
+function segInto(v, sub, inv) {
+ const sr = v.sg.segment(sub.orig);
+ const m = sr.confidenceMasks && sr.confidenceMasks[sr.confidenceMasks.length - 1];
+ if (m) {
+  const data = m.getAsFloat32Array().slice(), w = m.width, h = m.height;
+  if (inv === undefined) {
+   let cIn = 0, cOut = 0;
+   for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) { const vv = data[y * w + x], cen = Math.abs(x / w - 0.5) < 0.15 && Math.abs(y / h - 0.5) < 0.15; if (cen) cIn += vv; else if (y < h * 0.15 && (x < w * 0.12 || x > w * 0.88)) cOut += vv; }
+   inv = cIn < cOut;
+  }
+  if (inv) for (let i = 0; i < data.length; i++) data[i] = 1 - data[i];
+  sub.seg = { data, w, h }; sub.segInv = inv;
+ }
+ sr.close && sr.close();
+}
+async function analyse(sub) {
+ let ok = false;
+ try {
+  const v = await Promise.race([initVision(), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 25000))]);
+  // face: detect on a capped copy for speed
+  const r = v.fd.detect(sub.orig);
+  const dets = (r.detections || []).slice().sort((a, b) => b.boundingBox.width * b.boundingBox.height - a.boundingBox.width * a.boundingBox.height);
+  if (dets.length) { sub.F = faceFromDet(dets[0], sub.W, sub.H); ok = true; }
+  segInto(v, sub);
+ } catch (e) { console.warn('analyse', e); }
+ if (!sub.F) sub.F = { cx: sub.W / 2, cy: sub.H * 0.42, u: Math.min(sub.W, sub.H) * 0.45, a: 0 };
+ return ok;
+}
+
+/* ---------- stato app ---------- */
+const S = { sub: null, look: defLook(), tab: 'cut', looks: [], editing: null, before: false, adjust: false };
+const LS = 'provaLook.looks.v1', LSC = 'provaLook.current.v1';
+try { S.looks = JSON.parse(localStorage.getItem(LS) || '[]'); } catch (e) { S.looks = []; }
+try { const c = JSON.parse(localStorage.getItem(LSC) || 'null'); if (c && c.on) S.look = { ...defLook(), ...c, on: { ...defLook().on, ...c.on } }; } catch (e) {}
+const persist = () => { try { localStorage.setItem(LS, JSON.stringify(S.looks)); } catch (e) { toast('Spazio pieno: elimina qualche look'); } };
+const persistCur = () => { try { localStorage.setItem(LSC, JSON.stringify(S.look)); } catch (e) {} };
+window.claude?.hot?.snapshot?.(() => ({ look: S.look, tab: S.tab }));
+const hotBoot = d => { if (d && d.look && d.look.on) S.look = d.look; if (d && d.tab) S.tab = d.tab; };
+if (window.claude?.hot?.ready) window.claude.hot.ready(hotBoot); else hotBoot(window.claude?.hot?.data);
+
+let live = null;
+const cv = $('cv'), ctx = cv.getContext('2d'), ov = $('ov'), ox = ov.getContext('2d');
+let rq = 0;
+function draw() { if (live || rq) return; rq = requestAnimationFrame(() => { rq = 0; if (!S.sub) return; render(S.sub, S.look, ctx, { before: S.before }); drawOverlay(); }); }
+
+function setLook(patch, onKey) {
+ Object.assign(S.look, patch); if (onKey) S.look.on[onKey] = true;
+ persistCur(); draw(); renderLayers(); renderBody();
+}
+
+/* ---------- livelli ---------- */
+function layerList() {
+ const L = S.look, out = [];
+ if (L.cut !== 'originale') out.push(['cut', 'Taglio', byId(CUTS, L.cut).n]);
+ if (L.fringe !== 'nessuna') out.push(['fringe', 'Frangia', byId(FRINGES, L.fringe).n]);
+ if (L.color) out.push(['color', 'Colore', L.colorName]);
+ if (L.sfum !== 'nessuna') out.push(['sfum', 'Sfumature', byId(SFUM, L.sfum).n]);
+ if (L.wave !== 'liscia' || L.len || L.vol !== 0.3) out.push(['wave', 'Piega', byId(PIEGHE, L.wave).n]);
+ return out;
+}
+const RESET = { cut: { cut: 'originale' }, fringe: { fringe: 'nessuna' }, color: { color: null, colorName: 'Naturale' }, sfum: { sfum: 'nessuna' }, wave: { wave: 'liscia', len: 0, vol: 0.3 } };
+function renderLayers() {
+ const el = $('layers'), L = layerList();
+ el.innerHTML = L.length ? L.map(([k, lab, v]) => `<div class="chip${S.look.on[k] ? '' : ' off'}"><button type="button" data-open="${k}">${lab}: <b>${esc(v)}</b></button><button type="button" class="eye" data-eye="${k}" aria-label="${S.look.on[k] ? 'Nascondi' : 'Mostra'} ${lab}">${S.look.on[k] ? eyeSvg(1) : eyeSvg(0)}</button><button type="button" class="x" data-del="${k}" aria-label="Togli ${lab}">${xSvg}</button></div>`).join('') : `<div class="note" style="margin:6px 2px">Nessun livello ancora: scegli un taglio o un colore qui sotto.</div>`;
+}
+const eyeSvg = on => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${on ? '' : '<path d="M4 4l16 16"/>'}</svg>`;
+const xSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+$('layers').addEventListener('click', e => {
+ const b = e.target.closest('button'); if (!b) return;
+ if (b.dataset.open) { S.tab = b.dataset.open; renderTabs(); renderBody(); }
+ if (b.dataset.eye) { const k = b.dataset.eye; S.look.on[k] = !S.look.on[k]; persistCur(); draw(); renderLayers(); }
+ if (b.dataset.del) { const k = b.dataset.del; setLook({ ...RESET[k] }); S.look.on[k] = true; }
+});
+
+/* ---------- tabs e pannelli ---------- */
+function renderTabs() { $('tabs').innerHTML = TABS.map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${n}${k === 'saved' && S.looks.length ? ` (${S.looks.length})` : ''}</button>`).join(''); }
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; renderTabs(); renderBody(); });
+
+const thumbs = {};
+function cutThumb(id, fr) {
+ const key = id + '|' + (fr || ''); if (thumbs[key]) return thumbs[key];
+ const c = newCanvas(144, 144), x = c.getContext('2d'), F = { cx: 72, cy: 66, u: 62, a: 0 };
+ unitXf(x, F);
+ x.fillStyle = '#d29f84'; x.fillRect(-0.22, 0.4, 0.44, 0.8);
+ x.fillStyle = '#e2b398'; x.beginPath(); x.ellipse(0, -0.1, 0.5, 0.63, 0, Math.PI, 0); x.ellipse(0, 0, 0.5, 0.1, 0, 0, Math.PI); x.fill(); x.beginPath(); x.ellipse(0, 0.13, 0.42, 0.58, 0, 0, 6.3); x.fill();
+ const look = { ...defLook(), cut: id, fringe: fr || 'nessuna', color: '#5c3a22' };
+ const colFn = makeColorFn(look, hex2rgb('#5c3a22'), 1);
+ if (id === 'originale') { x.fillStyle = '#8d6a55'; x.font = '600 0.5px Outfit, sans-serif'; x.textAlign = 'center'; x.fillText('?', 0, -0.25); }
+ const ps = buildPieces(look);
+ for (const pc of ps) if (pc.layer === 'back') drawPiece(x, pc, colFn, true);
+ x.fillStyle = '#e2b398'; x.beginPath(); x.ellipse(0, 0.13, 0.42, 0.58, 0, 0, 6.3); x.fill();
+ for (const pc of ps) if (pc.layer === 'front') drawPiece(x, pc, colFn, true);
+ return thumbs[key] = c.toDataURL();
+}
+
+function renderBody() {
+ const L = S.look, b = $('body'), t = S.tab;
+ if (t === 'cut') {
+  b.innerHTML = `<div class="grid">${CUTS.map(c => `<button type="button" class="opt" data-cut="${c.id}" aria-pressed="${L.cut === c.id}"><img src="${cutThumb(c.id)}" width="72" height="72" alt="">${c.n}</button>`).join('')}</div><p class="note">“I miei capelli” tiene la tua chioma vera: utile per provare solo colore e sfumature in modo realistico. Gli altri tagli nascondono i capelli originali.</p>`;
+ } else if (t === 'fringe') {
+  const no = L.cut !== 'originale' && ['buzz', 'ciuffo', 'chignon', 'coda'].includes(L.cut);
+  b.innerHTML = `<div class="grid">${FRINGES.map(f => `<button type="button" class="opt" data-fr="${f.id}" aria-pressed="${L.fringe === f.id}"><img src="${cutThumb('corto_fr', f.id)}" width="72" height="72" alt="">${f.n}</button>`).join('')}</div>${no ? '<p class="note">Con questo taglio la frangia non si vede: prova un altro taglio.</p>' : ''}`;
+ } else if (t === 'color') {
+  b.innerHTML = `<div class="sw"><button type="button" data-col="" aria-pressed="${!L.color}"><i style="background:conic-gradient(#3b2417,#8a5a36,#3b2417)"></i>Naturale</button>${COLORS.map(([n, h]) => `<button type="button" data-col="${h}" data-cn="${n}" aria-pressed="${L.color === h}"><i style="background:${h}"></i>${n}</button>`).join('')}</div><div class="row"><label for="custCol">Colore su misura</label><input id="custCol" type="color" value="${L.color || '#5c3a22'}" style="width:56px;height:44px;border:0;background:none"></div>`;
+ } else if (t === 'sfum') {
+  b.innerHTML = `<div class="seg">${SFUM.map(s => `<button type="button" data-sf="${s.id}" aria-pressed="${L.sfum === s.id}">${s.n}</button>`).join('')}</div><h3>Tono delle sfumature</h3><div class="sw">${SFCOL.map(([n, h]) => `<button type="button" data-sfc="${h}" aria-pressed="${L.sfColor === h}"><i style="background:${h}"></i>${n}</button>`).join('')}</div><div class="row"><label for="sfInt">Intensità</label><input id="sfInt" type="range" min="0.15" max="1" step="0.01" value="${L.sfInt}"></div>`;
+ } else if (t === 'wave') {
+  b.innerHTML = `<div class="seg">${PIEGHE.map(s => `<button type="button" data-wv="${s.id}" aria-pressed="${L.wave === s.id}">${s.n}</button>`).join('')}</div><div class="row"><label for="lenR">Lunghezza</label><input id="lenR" type="range" min="-0.35" max="0.6" step="0.01" value="${L.len}"></div><div class="row"><label for="volR">Volume</label><input id="volR" type="range" min="0" max="1" step="0.01" value="${L.vol}"></div>${L.cut === 'originale' ? '<p class="note">Piega, lunghezza e volume si applicano ai tagli nuovi, non ai tuoi capelli veri.</p>' : ''}`;
+ } else if (t === 'saved') {
+  b.innerHTML = S.looks.length ? `<div class="looks">${S.looks.map(l => `<div class="look${S.editing === l.id ? ' cur' : ''}" data-id="${l.id}">${l.thumb ? `<img src="${l.thumb}" alt="">` : '<img alt="">'}<div>${l.ren ? `<input value="${esc(l.name)}" aria-label="Nome del look" data-ren="${l.id}">` : `<div class="nm">${esc(l.name)}</div>`}<div class="meta">${esc(describe(l.look))}</div><div class="b"><button type="button" data-ap="${l.id}">${S.editing === l.id ? 'In modifica' : 'Applica e modifica'}</button><button type="button" data-rn="${l.id}">${l.ren ? 'Fatto' : 'Rinomina'}</button><button type="button" data-du="${l.id}">Duplica</button><button type="button" class="del" data-dl="${l.id}">${l.cdel ? 'Conferma elimina' : 'Elimina'}</button></div></div></div>`).join('')}</div>` : `<p class="note">Nessun look salvato. Componi un look e tocca “Salva look”: lo ritrovi qui per riapplicarlo, modificarlo o confrontarlo in un collage.</p>`;
+ }
+ updateSaveBtn();
+}
+const describe = L => [L.cut !== 'originale' && L.on.cut ? byId(CUTS, L.cut).n : 'Capelli tuoi', L.fringe !== 'nessuna' && L.on.fringe ? 'frangia ' + byId(FRINGES, L.fringe).n.toLowerCase() : '', L.color && L.on.color ? L.colorName : '', L.sfum !== 'nessuna' && L.on.sfum ? byId(SFUM, L.sfum).n : '', L.wave !== 'liscia' && L.on.wave ? byId(PIEGHE, L.wave).n.toLowerCase() : ''].filter(Boolean).join(' · ');
+
+$('body').addEventListener('click', e => {
+ const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+ if (d.cut) setLook({ cut: d.cut }, 'cut');
+ else if (d.fr) setLook({ fringe: d.fr }, 'fringe');
+ else if ('col' in d) setLook({ color: d.col || null, colorName: d.cn || 'Naturale' }, 'color');
+ else if (d.sf) setLook({ sfum: d.sf }, 'sfum');
+ else if (d.sfc) setLook({ sfColor: d.sfc, sfum: S.look.sfum === 'nessuna' ? 'balayage' : S.look.sfum }, 'sfum');
+ else if (d.wv) setLook({ wave: d.wv }, 'wave');
+ else if (d.ap) { const l = S.looks.find(x => x.id === d.ap); S.look = JSON.parse(JSON.stringify(l.look)); S.editing = l.id; persistCur(); draw(); renderLayers(); renderBody(); toast('Look applicato: modificalo e tocca “Aggiorna look”'); }
+ else if (d.rn) { const l = S.looks.find(x => x.id === d.rn); if (l.ren) { const inp = $('body').querySelector(`[data-ren="${d.rn}"]`); if (inp && inp.value.trim()) l.name = inp.value.trim().slice(0, 40); delete l.ren; persist(); } else l.ren = 1; renderBody(); if (l.ren) $('body').querySelector(`[data-ren="${d.rn}"]`)?.focus(); }
+ else if (d.du) { const l = S.looks.find(x => x.id === d.du); const c = { ...JSON.parse(JSON.stringify(l)), id: 'l' + Date.now(), name: l.name + ' (copia)', ts: Date.now() }; delete c.ren; delete c.cdel; S.looks.unshift(c); persist(); renderTabs(); renderBody(); }
+ else if (d.dl) { const l = S.looks.find(x => x.id === d.dl); if (!l.cdel) { l.cdel = 1; renderBody(); setTimeout(() => { delete l.cdel; if (S.tab === 'saved') renderBody(); }, 3500); return; } S.looks = S.looks.filter(x => x.id !== d.dl); if (S.editing === d.dl) S.editing = null; persist(); renderTabs(); renderBody(); toast('Look eliminato'); }
+});
+$('body').addEventListener('input', e => {
+ const t = e.target;
+ if (t.id === 'custCol') { S.look.color = t.value; S.look.colorName = 'Su misura'; S.look.on.color = true; persistCur(); draw(); renderLayers(); }
+ if (t.id === 'sfInt') { S.look.sfInt = +t.value; persistCur(); draw(); }
+ if (t.id === 'lenR') { S.look.len = +t.value; S.look.on.wave = true; persistCur(); draw(); renderLayers(); }
+ if (t.id === 'volR') { S.look.vol = +t.value; S.look.on.wave = true; persistCur(); draw(); renderLayers(); }
+});
+$('body').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.ren) e.target.closest('.look').querySelector('[data-rn]').click(); });
+
+function updateSaveBtn() {
+ const l = S.looks.find(x => x.id === S.editing); if (!l) S.editing = null;
+ $('saveLook').textContent = S.editing ? 'Aggiorna look' : 'Salva look';
+ const eb = $('editBar'); eb.classList.toggle('hide', !S.editing);
+ if (l) eb.innerHTML = `<span>Stai modificando <b>${esc(l.name)}</b></span><button type="button" id="saveNew">Salva come nuovo</button><button type="button" id="stopEdit">Smetti di modificare</button>`;
+}
+$('editBar').addEventListener('click', e => {
+ if (e.target.id === 'stopEdit') { S.editing = null; renderBody(); }
+ if (e.target.id === 'saveNew') { S.editing = null; $('saveLook').click(); }
+});
+function lookThumb(look) { const c = newCanvas(180, Math.round(180 * S.sub.H / S.sub.W)), x = c.getContext('2d'); render(S.sub, look, x, { lite: true }); return c.toDataURL('image/jpeg', 0.7); }
+$('saveLook').addEventListener('click', () => {
+ if (!S.sub) return;
+ const look = JSON.parse(JSON.stringify(S.look)), thumb = lookThumb(look);
+ if (S.editing) { const l = S.looks.find(x => x.id === S.editing); if (l) { l.look = look; l.thumb = thumb; l.ts = Date.now(); persist(); toast('Look aggiornato'); renderBody(); return; } }
+ const id = 'l' + Date.now(); S.looks.unshift({ id, name: 'Look ' + (S.looks.length + 1), look, thumb, ts: Date.now() });
+ persist(); renderTabs(); renderBody(); toast('Look salvato in “Look salvati”');
+});
+
+/* ---------- prima/dopo ---------- */
+const bb = $('beforeBtn');
+const setBefore = v => { S.before = v; bb.setAttribute('aria-pressed', v); draw(); };
+bb.addEventListener('pointerdown', e => { e.preventDefault(); setBefore(true); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) bb.addEventListener(ev, () => S.before && setBefore(false));
+bb.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setBefore(true); } });
+bb.addEventListener('keyup', () => setBefore(false));
+bb.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- regola viso ---------- */
+let F0 = null;
+function drawOverlay() {
+ ox.setTransform(1, 0, 0, 1, 0, 0); ox.clearRect(0, 0, ov.width, ov.height);
+ if (!S.adjust || !S.sub) return;
+ const k = ov.width / S.sub.W; unitXf(ox, S.sub.F, k);
+ ox.lineWidth = 3 / (S.sub.F.u * k); ox.strokeStyle = '#ff4d5e'; ox.setLineDash([]);
+ ox.beginPath(); ox.ellipse(0, 0.13, 0.41, 0.57, 0, 0, 6.283); ox.stroke();
+ ox.beginPath(); ox.moveTo(-0.32, 0); ox.lineTo(0.32, 0); ox.stroke();
+ ox.setLineDash([0.03, 0.03]); ox.strokeStyle = '#fff'; ox.beginPath(); ox.ellipse(0, -0.1, 0.5, 0.63, 0, Math.PI, 0); ox.stroke();
+}
+function setAdjust(on) {
+ S.adjust = on; $('adjBtn').setAttribute('aria-pressed', on); $('adjBtn').textContent = on ? 'Fatto' : 'Regola viso';
+ $('adj').classList.toggle('hide', !on); ov.classList.toggle('on', on);
+ if (on) { F0 = { ...S.sub.F }; $('adjS').value = 1; $('adjR').value = 0; S.before = true; draw(); }
+ else { S.before = false; busy(true); setTimeout(() => { computeLayers(S.sub); busy(false); draw(); }, 30); }
+}
+$('adjBtn').addEventListener('click', () => S.sub && setAdjust(!S.adjust));
+$('adjS').addEventListener('input', e => { S.sub.F.u = F0.u * +e.target.value; draw(); });
+$('adjR').addEventListener('input', e => { S.sub.F.a = F0.a + (+e.target.value) * Math.PI / 180; draw(); });
+const ptrs = new Map(); let gest = null;
+const cpos = e => { const r = ov.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * S.sub.W, (e.clientY - r.top) / r.height * S.sub.H]; };
+ov.addEventListener('pointerdown', e => { if (!S.adjust) return; ov.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, cpos(e)); gest = null; });
+ov.addEventListener('pointermove', e => {
+ if (!S.adjust || !ptrs.has(e.pointerId)) return;
+ const prev = [...ptrs.values()]; ptrs.set(e.pointerId, cpos(e)); const cur = [...ptrs.values()], F = S.sub.F;
+ if (cur.length === 1) { F.cx += cur[0][0] - prev[0][0]; F.cy += cur[0][1] - prev[0][1]; }
+ else if (cur.length >= 2) {
+  const d0 = Math.hypot(prev[1][0] - prev[0][0], prev[1][1] - prev[0][1]), d1 = Math.hypot(cur[1][0] - cur[0][0], cur[1][1] - cur[0][1]);
+  const a0 = Math.atan2(prev[1][1] - prev[0][1], prev[1][0] - prev[0][0]), a1 = Math.atan2(cur[1][1] - cur[0][1], cur[1][0] - cur[0][0]);
+  if (d0 > 5) F.u *= d1 / d0; F.a += a1 - a0;
+  F.cx += (cur[0][0] + cur[1][0] - prev[0][0] - prev[1][0]) / 2; F.cy += (cur[0][1] + cur[1][1] - prev[0][1] - prev[1][1]) / 2;
+ }
+ draw();
+});
+for (const ev of ['pointerup', 'pointercancel']) ov.addEventListener(ev, e => ptrs.delete(e.pointerId));
+
+/* ---------- caricamento foto ---------- */
+const busy = on => $('busy').classList.toggle('hide', !on);
+async function loadFile(file) {
+ if (!file) return;
+ const url = URL.createObjectURL(file), img = new Image();
+ img.decoding = 'async';
+ await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; }).catch(() => null);
+ if (!img.naturalWidth) { $('status').textContent = 'Non riesco ad aprire questa immagine. Prova con un JPEG o un PNG.'; return; }
+ const sc = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight)), W = Math.round(img.naturalWidth * sc), H = Math.round(img.naturalHeight * sc);
+ const orig = newCanvas(W, H); orig.getContext('2d').drawImage(img, 0, 0, W, H); URL.revokeObjectURL(url);
+ showApp(); busy(true); $('busy').textContent = 'Cerco il viso…';
+ const sub = { W, H, orig, F: null, seg: null };
+ const found = await analyse(sub);
+ $('busy').textContent = 'Nascondo i capelli…';
+ await new Promise(r => setTimeout(r, 20));
+ computeLayers(sub); setSubject(sub); busy(false);
+ if (!found) { toast('Non ho trovato il viso: posiziona l’ovale a mano'); setAdjust(true); }
+}
+function setSubject(sub) {
+ S.sub = sub; cv.width = sub.W; cv.height = sub.H; ov.width = sub.W; ov.height = sub.H; draw();
+}
+function showApp() { $('start').classList.add('hide'); $('app').classList.remove('hide'); stopHero(); renderTabs(); renderLayers(); renderBody(); }
+$('camIn').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
+$('galIn').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
+$('demoBtn').addEventListener('click', () => { showApp(); busy(true); setTimeout(() => { const s = makeMannequin(); computeLayers(s); setSubject(s); busy(false); }, 30); });
+$('newBtn').addEventListener('click', () => { stopLive(); if (S.adjust) setAdjust(false); $('app').classList.add('hide'); $('start').classList.remove('hide'); startHero(); });
+
+/* ---------- video live ---------- */
+function setLiveUI(on) {
+ $('newBtn').textContent = on ? 'Esci' : 'Nuova foto';
+ $('liveBtn').textContent = on ? 'Scatta foto' : 'Video live'; $('liveBtn').classList.toggle('rec', on);
+ $('adjBtn').classList.toggle('hide', on);
+}
+function liveBlocked(e) {
+ $('liveErr').textContent = e && e.name ? 'Dettaglio: ' + e.name : '';
+ $('liveSheet').classList.remove('hide');
+}
+$('liveClose').addEventListener('click', () => $('liveSheet').classList.add('hide'));
+$('liveSelfie').addEventListener('click', () => $('liveSheet').classList.add('hide'));
+async function startLive() {
+ if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return liveBlocked();
+ let stream;
+ try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } }, audio: false }); }
+ catch (e) { return liveBlocked(e); }
+ if (S.adjust) setAdjust(false);
+ const video = $('vid'); video.srcObject = stream;
+ try { await video.play(); } catch (e) {}
+ showApp(); setLiveUI(true); busy(true); $('busy').textContent = 'Accendo il riconoscimento del viso…';
+ let v = null; try { v = await initVision(); } catch (e) { toast('Riconoscimento non disponibile: niente tracciamento'); }
+ busy(false);
+ live = { stream, video, v, frame: 0, sub: null, lost: 99 };
+ requestAnimationFrame(liveLoop);
+}
+function stopLive() { if (!live) return; live.stream.getTracks().forEach(t => t.stop()); $('vid').srcObject = null; live = null; $('hint').classList.add('hide'); setLiveUI(false); }
+function liveLoop() {
+ if (!live) return;
+ const L = live, vd = L.video;
+ if (vd.readyState >= 2 && vd.videoWidth) {
+  const sc = 560 / Math.max(vd.videoWidth, vd.videoHeight), W = Math.round(vd.videoWidth * sc), H = Math.round(vd.videoHeight * sc);
+  if (!L.sub || L.sub.W !== W || L.sub.H !== H) { L.sub = { W, H, orig: newCanvas(W, H), F: null, seg: null }; setSubject(L.sub); }
+  const sub = L.sub, oc = sub.orig.getContext('2d', { willReadFrequently: true });
+  oc.setTransform(-1, 0, 0, 1, W, 0); oc.drawImage(vd, 0, 0, W, H); oc.setTransform(1, 0, 0, 1, 0, 0);
+  if (L.v) {
+   try {
+    const r = L.v.fd.detect(sub.orig), d = (r.detections || []).sort((a, b) => b.boundingBox.width - a.boundingBox.width)[0];
+    if (d) {
+     const f = faceFromDet(d, W, H), o = sub.F;
+     sub.F = o && L.lost < 10 ? { cx: lerp(o.cx, f.cx, 0.55), cy: lerp(o.cy, f.cy, 0.55), u: lerp(o.u, f.u, 0.3), a: lerp(o.a, f.a, 0.4) } : f;
+     L.lost = 0;
+    } else L.lost++;
+    segInto(L.v, sub, L.frame > 5 ? sub.segInv : undefined);
+   } catch (e) { L.lost++; }
+  }
+  $('hint').classList.toggle('hide', L.lost < 15);
+  const lk = S.look, needRc = (!lk.on.cut || lk.cut === 'originale') && ((lk.on.color && lk.color) || (lk.on.sfum && lk.sfum !== 'nessuna'));
+  if (sub.F && L.lost < 15) {
+   computeLayers(sub, { grid: 150, keepModel: L.frame % 20 !== 0, live: true, rc: needRc });
+   render(sub, lk, ctx, { sprite: true, before: S.before });
+  } else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(sub.orig, 0, 0); }
+  L.frame++;
+ }
+ requestAnimationFrame(liveLoop);
+}
+async function freezeLive() {
+ if (!live) return;
+ const vd = live.video, sc = Math.min(1, 1000 / Math.max(vd.videoWidth, vd.videoHeight)), W = Math.round(vd.videoWidth * sc), H = Math.round(vd.videoHeight * sc);
+ const orig = newCanvas(W, H), oc = orig.getContext('2d'); oc.setTransform(-1, 0, 0, 1, W, 0); oc.drawImage(vd, 0, 0, W, H); oc.setTransform(1, 0, 0, 1, 0, 0);
+ stopLive(); busy(true); $('busy').textContent = 'Preparo la foto…';
+ const sub = { W, H, orig, F: null, seg: null };
+ const found = await analyse(sub); await new Promise(r => setTimeout(r, 20));
+ computeLayers(sub); setSubject(sub); busy(false);
+ toast(found ? 'Foto scattata: ora puoi salvarla o inviarla' : 'Foto scattata: regola il viso a mano');
+ if (!found) setAdjust(true);
+}
+$('liveStart').addEventListener('click', startLive);
+$('liveBtn').addEventListener('click', () => live ? freezeLive() : startLive());
+
+/* ---------- esporta ---------- */
+let expMode = 'look', expBlob = null, expUrl = null;
+async function buildExport() {
+ const sub = S.sub; let c;
+ if (expMode === 'look') { c = newCanvas(sub.W, sub.H); render(sub, S.look, c.getContext('2d')); }
+ else if (expMode === 'ba') {
+  c = newCanvas(sub.W * 2 + 24, sub.H + 70); const x = c.getContext('2d'); x.fillStyle = '#4a0f24'; x.fillRect(0, 0, c.width, c.height);
+  const a = newCanvas(sub.W, sub.H); render(sub, S.look, a.getContext('2d'), { before: true }); x.drawImage(a, 8, 8);
+  const b = newCanvas(sub.W, sub.H); render(sub, S.look, b.getContext('2d')); x.drawImage(b, sub.W + 16, 8);
+  x.fillStyle = '#fbe9e4'; x.font = `600 ${Math.round(sub.W * 0.045)}px Outfit, sans-serif`; x.textAlign = 'center';
+  x.fillText('Prima', 8 + sub.W / 2, sub.H + 50); x.fillText('Dopo · ' + describe(S.look), sub.W * 1.5 + 16, sub.H + 50, sub.W - 20);
+ } else {
+  const list = S.looks.length ? S.looks : [{ name: 'Look attuale', look: S.look }];
+  const cols = list.length > 1 ? 2 : 1, tw = 540, th = Math.round(tw * sub.H / sub.W), rows = Math.ceil(list.length / cols);
+  c = newCanvas(cols * tw + (cols + 1) * 12, rows * (th + 56) + 12); const x = c.getContext('2d'); x.fillStyle = '#4a0f24'; x.fillRect(0, 0, c.width, c.height);
+  const t = newCanvas(sub.W, sub.H), tx = t.getContext('2d');
+  list.forEach((l, i) => {
+   const cx = 12 + (i % cols) * (tw + 12), cy = 12 + Math.floor(i / cols) * (th + 56);
+   render(sub, l.look, tx); x.drawImage(t, cx, cy, tw, th);
+   x.fillStyle = '#fbe9e4'; x.font = '600 26px Outfit, sans-serif'; x.textAlign = 'left'; x.fillText(l.name, cx + 4, cy + th + 36, tw - 8);
+  });
+ }
+ expBlob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+ if (expUrl) URL.revokeObjectURL(expUrl); expUrl = URL.createObjectURL(expBlob); $('expImg').src = expUrl;
+}
+let dl = null; window.claude?.use?.('downloads').then(d => { dl = d; }).catch(() => {});
+$('exportBtn').addEventListener('click', async () => { if (live) await freezeLive(); if (!S.sub) return; $('expSheet').classList.remove('hide'); $('expImg').removeAttribute('src'); await buildExport(); });
+$('expMode').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; expMode = b.dataset.m; for (const x of $('expMode').children) x.setAttribute('aria-pressed', x === b); await buildExport(); });
+$('expClose').addEventListener('click', () => $('expSheet').classList.add('hide'));
+$('expSheet').addEventListener('click', e => { if (e.target.id === 'expSheet') $('expSheet').classList.add('hide'); });
+$('expSave').addEventListener('click', async () => {
+ if (!expBlob) return;
+ const name = `look-${expMode === 'ba' ? 'prima-dopo' : expMode === 'all' ? 'collage' : 'parrucchiere'}-${new Date().toLocaleDateString('it-IT').replace(/\//g, '-')}.jpg`;
+ if (!dl) {
+  const file = new File([expBlob], name, { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+   try { await navigator.share({ files: [file], title: 'Il mio nuovo look' }); return; }
+   catch (err) { if (err && err.name === 'AbortError') return; }
+  }
+  if (!window.claude) { const a = document.createElement('a'); a.href = expUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove(); return; }
+  toast('Tieni premuta l’immagine per salvarla o inviarla'); return;
+ }
+ try { await dl.save({ filename: name, data: expBlob }); toast('Foto pronta: salvala o inviala'); }
+ catch (err) { if (err && err.code === 'declined') return; toast('Tieni premuta l’immagine per salvarla o inviarla'); }
+});
+
+/* ---------- hero animato ---------- */
+let heroSub = null, heroT = 0, heroI = 0;
+const HERO = [{ cut: 'lob', color: '#5c3a22', sfum: 'balayage' }, { cut: 'pixie', color: '#a8481f' }, { cut: 'lunghi', color: '#dcbb7e', wave: 'mossa', fringe: 'tendina' }, { cut: 'ricci', color: '#3b2417', sfum: 'punte', sfColor: '#eaa0b4' }, { cut: 'bob', color: '#17110f', fringe: 'dritta' }, { cut: 'chignon', color: '#8a5a36' }];
+function heroDraw() {
+ const hv = $('hero'), hx = hv.getContext('2d');
+ if (!heroSub) { heroSub = makeMannequin(480, 640, false); computeLayers(heroSub); }
+ const h = HERO[heroI % HERO.length], look = { ...defLook(), ...h }; look.colorName = 'x';
+ render(heroSub, look, hx);
+}
+function startHero() { heroDraw(); if (reduced) return; clearInterval(heroT); heroT = setInterval(() => { heroI++; heroDraw(); }, 1800); }
+function stopHero() { clearInterval(heroT); }
+startHero();
+
+// prepara il riconoscimento in sottofondo
+setTimeout(() => { $('status').textContent = 'Preparo il riconoscimento del viso…'; initVision().then(() => { $('status').textContent = 'Pronto. Guarda la fotocamera, viso dritto e capelli ben visibili.'; }, () => { $('status').textContent = 'Riconoscimento automatico non disponibile: potrai posizionare il viso a mano.'; }); }, 400);
+}
+</script>
+</body>
+</html>
