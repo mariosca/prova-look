@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prova il tuo look</title>
 <meta name="claude:search" content="Una webapp da salone per provare tagli, colori, sfumature e pieghe sul proprio viso prima di andare dal parrucchiere. Si prova dal vivo sul video della fotocamera frontale oppure su un selfie: i capelli originali vengono nascosti e si compone il nuovo look da menu, a livelli attivabili. I look si salvano, si modificano e la foto finale si può salvare o condividere. Simile a un camerino virtuale o a uno specchio magico per capelli.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -68,9 +68,10 @@ button{cursor:pointer;border:0;background:none}
 .fab{position:absolute;display:flex;gap:8px}
 .fab button{min-height:44px;padding:0 14px;border-radius:999px;background:rgba(29,10,18,.72);color:#fff;font-size:14px;font-weight:500;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .fab button[aria-pressed=true]{background:var(--acc)}
-#fabT{top:calc(env(safe-area-inset-top) + 16px);left:16px;right:16px;justify-content:space-between;flex-wrap:wrap}
+#fabT{top:calc(env(safe-area-inset-top) + 20px);left:16px;right:16px;justify-content:space-between;flex-wrap:wrap}
 #liveBtn.rec{background:var(--acc)}
-#fabB{bottom:16px;left:50%;transform:translateX(-50%)}
+#fabB{bottom:16px;left:12px;right:12px;justify-content:center;flex-wrap:wrap}
+#liveBtn.rec{min-height:52px;padding:0 22px;font-size:16px;font-weight:600;box-shadow:0 0 0 3px rgba(255,255,255,.85)}
 #hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(29,10,18,.75);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;line-height:1.3;white-space:nowrap}
 #busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(29,10,18,.55);font-size:15px;border-radius:18px}
 #adj{position:absolute;left:12px;right:12px;bottom:70px;background:rgba(29,10,18,.85);color:#fbe9e4;border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.4}
@@ -88,11 +89,11 @@ button{cursor:pointer;border:0;background:none}
   </div>
   <div class="fab" id="fabT">
    <button id="newBtn" type="button">Nuova foto</button>
-   <button id="liveBtn" type="button">Video live</button>
    <button id="adjBtn" type="button" aria-pressed="false">Regola viso</button>
   </div>
   <div class="fab" id="fabB">
    <button id="beforeBtn" type="button">Tieni premuto: prima</button>
+   <button id="liveBtn" type="button">Video live</button>
   </div>
   <div id="adj" class="hide">
    Trascina l'ovale sul viso, avvicina o allarga con due dita. La linea va sugli occhi.
@@ -313,16 +314,19 @@ function makeColorFn(look, base, glight) {
   else if (type === 'punte') w = sstep(0.74, 0.86, t);
   w *= it;
   let c0 = lerp(base[0], sf[0], w), c1 = lerp(base[1], sf[1], w), c2 = lerp(base[2], sf[2], w);
-  const sheen = k.sheen ? 0.22 * k.sheen * Math.exp(-(((t - 0.22) / 0.1) ** 2)) : 0;
-  const m = k.m * glight * (t < 0.07 ? 0.82 + t * 2.5 : 1) * (1 + sheen) * (0.9 + 0.2 * r);
+  const gy = (c0 + c1 + c2) / 3, jr = (r - 0.5) * 0.08; c0 = lerp(gy, c0, 0.9) * (1 + jr); c1 = lerp(gy, c1, 0.9); c2 = lerp(gy, c2, 0.9) * (1 - jr);
+  const sc = 0.22 + (k.sc || 0), sheen = k.sheen ? 0.3 * k.sheen * Math.exp(-(((t - sc) / 0.075) ** 2)) : 0;
+  const m = k.m * glight * (t < 0.08 ? 0.72 + t * 3.5 : 1) * (1 + sheen) * (0.88 + 0.24 * r);
   const add = k.add || 0;
   return `rgb(${clamp(c0 * m + add, 0, 255) | 0},${clamp(c1 * m + add, 0, 255) | 0},${clamp(c2 * m + add, 0, 255) | 0})`;
  };
 }
 const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
-function drawPiece(c, pc, colFn, lite) {
+function drawPiece(c, pc, colFn, lite, mode) {
  if (pc.kind === 'bun') {
+  if (mode === 'fly') return;
+  if (mode === 'mask') { c.fillStyle = '#fff'; c.beginPath(); c.arc(pc.cx, pc.cy, pc.r * 1.03, 0, Math.PI * 2); c.fill(); return; }
   const g = c.createRadialGradient(pc.cx - pc.r * 0.3, pc.cy - pc.r * 0.3, pc.r * 0.1, pc.cx, pc.cy, pc.r);
   g.addColorStop(0, colFn(0.3, 0.5, 0.5, { m: 1.15 })); g.addColorStop(1, colFn(0.3, 0.5, 0.5, { m: 0.6 }));
   c.fillStyle = g; c.beginPath(); c.arc(pc.cx, pc.cy, pc.r, 0, Math.PI * 2); c.fill();
@@ -347,6 +351,8 @@ function drawPiece(c, pc, colFn, lite) {
  for (let k = 24; k >= 0; k--) { const [x, y] = P(k / 24, 1); c.lineTo(x, y); }
  for (let k = 20; k >= 0; k--) { const [x, y] = P(0, k / 20); c.lineTo(x, y); }
  c.closePath();
+ if (mode === 'mask') { c.fillStyle = '#fff'; c.strokeStyle = '#fff'; c.lineWidth = 0.025; c.lineJoin = 'round'; c.fill(); c.stroke(); return; }
+ if (pc.kind === 'buzz' && mode === 'fly') return;
  if (pc.kind === 'buzz') {
   c.save(); c.clip();
   c.fillStyle = colFn(0.3, 0.5, 0.5, { m: 0.85 }); c.globalAlpha = 0.62; c.fill();
@@ -354,25 +360,63 @@ function drawPiece(c, pc, colFn, lite) {
   for (let i = 0; i < n; i++) { const x = -0.55 + 1.1 * rnd(i), y = -0.78 + 0.82 * rnd(i + 0.37); c.globalAlpha = 0.35 + 0.4 * rnd(i + 2); c.fillStyle = colFn(0.3, 0.5, rnd(i + 4), { m: rnd(i + 1) > 0.5 ? 0.55 : 1.1 }); c.fillRect(x, y, 0.006, 0.009); }
   c.restore(); c.globalAlpha = 1; return;
  }
- c.fillStyle = colFn(0.5, 0.5, 0.5, { m: 0.62 * pc.shade }); c.fill();
  const amp = pc.amp || 0, freq = pc.freq || 2, ramp = pc.ramp ?? 0.3, dens = (pc.dens || 1) * (lite ? 0.25 : 1);
- const strand = (f, r, segs, lw, k, alpha) => {
-  const te = tEnd(f) * (k.short ? 0.6 + 0.4 * r : 1), ph = f * 6.3 + r * 3;
+ const seed = pc.A.length * 3.1 + pc.A[0][0] * 17;
+ // locks: strands gather around clump centres towards the tips
+ const NK = Math.max(6, Math.round(30 * Math.sqrt(dens))), clumps = [];
+ for (let i = 0; i < NK; i++) clumps.push({ f: (i + 0.2 + 0.6 * rnd(seed + i)) / NK, b: 0.78 + 0.4 * rnd(seed + i * 2.3), sc: (rnd(seed + i * 5.1) - 0.5) * 0.12, ph: rnd(seed + i * 7.7) * 6.28 });
+ const strand = (f0, r, segs, lw, k, alpha, cl, gather, extra) => {
+  const te = tEnd(f0) * (k.short ? 0.55 + 0.45 * r : 1) + (extra || 0), ph = cl ? cl.ph + r * 0.6 : f0 * 6.3 + r * 3;
   let prev = null; c.lineWidth = lw; c.globalAlpha = alpha;
   for (let s = 0; s <= segs; s++) {
-   const t = te * s / segs, p = P(t, f), q = P(t + 0.01, f);
+   const t = te * s / segs, f = cl ? lerp(f0, cl.f, gather * sstep(0.1, 1, t)) : f0, p = P(Math.min(t, 1), f), q = P(Math.min(t, 1) + 0.01, f);
    let dx = q[0] - p[0], dy = q[1] - p[1]; const dl = Math.hypot(dx, dy) || 1;
-   const wv = amp * Math.sin(6.283 * freq * t + ph) * sstep(ramp * 0.6, ramp + 0.15, t);
+   if (t > 1) { p[0] += dx / dl * (t - 1) * 0.9; p[1] += dy / dl * (t - 1) * 0.9; }
+   const wv = amp * Math.sin(6.283 * freq * t + ph) * sstep(ramp * 0.6, ramp + 0.15, t) + (k.fly ? 0.04 * Math.sin(t * 9 + r * 6) * sstep(0.5, 1, t) : 0);
    const pt = [p[0] - dy / dl * wv, p[1] + dx / dl * wv];
-   if (prev) { c.strokeStyle = colFn(t, f, r, k); c.beginPath(); c.moveTo(prev[0], prev[1]); c.lineTo(pt[0], pt[1]); c.stroke(); }
+   if (prev) { c.strokeStyle = colFn(Math.min(t, 1), f, r, k); c.beginPath(); c.moveTo(prev[0], prev[1]); c.lineTo(pt[0], pt[1]); c.stroke(); }
    prev = pt;
   }
  };
  c.lineCap = 'round';
- const nCov = Math.round(70 * dens), nDet = Math.round(300 * dens);
- for (let i = 0; i < nCov; i++) { const f = (i + 0.5) / nCov, r = rnd(i * 1.7 + pc.A.length); strand(f, r, 10, 0.03, { m: 0.92 * pc.shade, sheen: pc.sheen }, 0.95); }
- for (let i = 0; i < nDet; i++) { const f = rnd(i + 0.123), r = rnd(i + 7.7); strand(f, r, 14, 0.0045, { m: (r > 0.5 ? 1.28 : 0.68) * pc.shade, sheen: pc.sheen, short: i % 7 === 0 }, 0.55); }
+ if (mode === 'fly') {
+  const nF = lite ? 0 : Math.round(16 * dens);
+  for (let i = 0; i < nF; i++) { const r = rnd(seed + i * 3.3), f0 = r < 0.5 ? 0.9 + 0.1 * rnd(seed + i) : rnd(seed + i * 1.9); strand(f0, rnd(seed + i * 9.1), 16, 0.0016, { m: 1.1 * pc.shade, sheen: pc.sheen, fly: 1 }, 0.35, null, 0, 0.04 + 0.08 * rnd(seed + i * 4.4)); }
+  c.globalAlpha = 1; return;
+ }
+ c.fillStyle = colFn(0.5, 0.5, 0.5, { m: 0.45 * pc.shade }); c.fill();
+ const nCov = Math.round(90 * dens), nMid = Math.round(260 * dens), nDet = Math.round(900 * dens);
+ for (let i = 0; i < nCov; i++) { const f = (i + 0.5) / nCov, r = rnd(seed + i * 1.7), cl = clumps[Math.min(NK - 1, Math.floor(f * NK))]; strand(f, r, 10, 0.03, { m: 0.62 * cl.b * pc.shade }, 0.95, cl, 0.15); }
+ for (let i = 0; i < nMid; i++) { const cl = clumps[i % NK], f = clamp(cl.f + (rnd(seed + i * 0.77) - 0.5) * 1.6 / NK, 0, 1), r = rnd(seed + i * 2.9); strand(f, r, 12, 0.011, { m: 0.85 * cl.b * pc.shade, sheen: pc.sheen, sc: cl.sc }, 0.75, cl, 0.55); }
+ for (let i = 0; i < nDet; i++) {
+  const cl = clumps[i % NK], f = clamp(cl.f + (rnd(seed + i * 0.123) - 0.5) * 2 / NK, 0, 1), r = rnd(seed + i * 7.7), lt = r > 0.62;
+  strand(f, r, 14, 0.0022 + 0.0022 * rnd(seed + i * 5.5), { m: (lt ? 1.22 : 0.62) * cl.b * pc.shade, sheen: pc.sheen, sc: cl.sc, short: i % 9 === 0 }, lt ? 0.42 : 0.5, cl, 0.6);
+ }
  c.globalAlpha = 1;
+}
+
+/* soft edges, flyaways, light direction and grain on a finished hair layer */
+let grainPat = null;
+function blurCopy(src, px) {
+ const out = newCanvas(src.width, src.height), o = out.getContext('2d');
+ if ('filter' in o) { o.filter = `blur(${px}px)`; o.drawImage(src, 0, 0); o.filter = 'none'; return out; }
+ o.shadowColor = '#fff'; o.shadowBlur = px * 2; o.shadowOffsetX = src.width; o.drawImage(src, -src.width, 0); return out;
+}
+function finishHair(hc, pieces, colFn, xf, featherPx, ld) {
+ const hx = hc.getContext('2d'), m = newCanvas(hc.width, hc.height), mx = m.getContext('2d');
+ xf(mx); for (const pc of pieces) drawPiece(mx, pc, null, true, 'mask');
+ mx.setTransform(1, 0, 0, 1, 0, 0);
+ const bm = blurCopy(m, Math.max(0.8, featherPx));
+ hx.save(); hx.setTransform(1, 0, 0, 1, 0, 0);
+ hx.globalCompositeOperation = 'destination-in'; hx.drawImage(bm, 0, 0);
+ hx.restore();
+ xf(hx); for (const pc of pieces) drawPiece(hx, pc, colFn, false, 'fly');
+ hx.setTransform(1, 0, 0, 1, 0, 0);
+ hx.save(); hx.globalCompositeOperation = 'source-atop';
+ if (ld) { const g = hx.createLinearGradient(0, 0, hc.width, 0); g.addColorStop(0, ld < 0 ? `rgba(255,240,225,${-ld * 0.22})` : `rgba(0,0,0,${ld * 0.3})`); g.addColorStop(1, ld > 0 ? `rgba(255,240,225,${ld * 0.22})` : `rgba(0,0,0,${-ld * 0.3})`); hx.fillStyle = g; hx.fillRect(0, 0, hc.width, hc.height); }
+ if (!grainPat) { const gc = newCanvas(96, 96), gx = gc.getContext('2d'), id = gx.createImageData(96, 96); for (let i = 0; i < 96 * 96; i++) { const v = Math.random() * 255 | 0; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; } gx.putImageData(id, 0, 0); grainPat = gc; }
+ hx.globalAlpha = 0.07; hx.fillStyle = hx.createPattern(grainPat, 'repeat'); hx.fillRect(0, 0, hc.width, hc.height);
+ hx.restore();
 }
 
 /* ---------- soggetto (foto o manichino) ---------- */
@@ -399,18 +443,18 @@ function computeLayers(sub, opt = {}) {
  // skin model (kept between live frames)
  let M = opt.keepModel && sub.model ? sub.model : null;
  if (!M) {
- let sY = 0, sY2 = 0, sCb = 0, sCr = 0, sCb2 = 0, sCr2 = 0, sR = 0, sG = 0, sB = 0, sc0 = 0;
+ let lL = 0, lR = 0, sY = 0, sY2 = 0, sCb = 0, sCr = 0, sCb2 = 0, sCr2 = 0, sR = 0, sG = 0, sB = 0, sc0 = 0;
  for (let i = 0; i < n; i++) {
   const x = UX[i], y = UY[i];
   if ((Math.hypot(Math.abs(x) - 0.21, y - 0.28) < 0.075) || Math.hypot(x, y - 0.1) < 0.045) {
    const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2], cb = 128 - 0.1687 * r - 0.3313 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.4187 * g - 0.0813 * b;
-   const yy = 0.299 * r + 0.587 * g + 0.114 * b; sY += yy; sY2 += yy * yy; sCb += cb; sCr += cr; sCb2 += cb * cb; sCr2 += cr * cr; sR += r; sG += g; sB += b; sc0++;
+   const yy = 0.299 * r + 0.587 * g + 0.114 * b; if (x < -0.1) lL += yy; else if (x > 0.1) lR += yy; sY += yy; sY2 += yy * yy; sCb += cb; sCr += cr; sCb2 += cb * cb; sCr2 += cr * cr; sR += r; sG += g; sB += b; sc0++;
   }
  }
  sc0 = Math.max(sc0, 1);
  const mCb = sCb / sc0, mCr = sCr / sc0, dCb = Math.max(4, Math.sqrt(Math.max(0, sCb2 / sc0 - mCb * mCb))) * 2.6, dCr = Math.max(4, Math.sqrt(Math.max(0, sCr2 / sc0 - mCr * mCr))) * 2.6;
  const skin = [sR / sc0, sG / sc0, sB / sc0], mY = sY / sc0, dY = clamp(Math.sqrt(Math.max(0, sY2 / sc0 - mY * mY)) * 1.5, 14, 32);
- M = { mCb, mCr, dCb, dCr, skin, mY, dY };
+ M = { mCb, mCr, dCb, dCr, skin, mY, dY, ld: clamp((lR - lL) / Math.max(1, lR + lL) * 3, -1, 1) };
  }
  const { mCb, mCr, dCb, dCr, skin, mY, dY } = M;
  const skinL = new Float32Array(n);
@@ -499,7 +543,7 @@ function computeLayers(sub, opt = {}) {
    const hOut = h * (1 - skull), hIn = h * skull;
    const sh = (0.8 + 0.22 * Math.sqrt(Math.max(0, 1 - e))) * (1 + 0.05 * clamp(-uy - 0.45, 0, 1)) * (0.97 + 0.06 * rnd(i));
    const x0 = gx | 0, y0 = gy | 0, x1 = Math.min(gw - 1, x0 + 1), y1 = Math.min(gh - 1, y0 + 1), ax = gx - x0, ay = gy - y0;
-   for (let k = 0; k < 3; k++) { const pv = lerp(lerp(plate[(y0 * gw + x0) * 3 + k], plate[(y0 * gw + x1) * 3 + k], ax), lerp(plate[(y1 * gw + x0) * 3 + k], plate[(y1 * gw + x1) * 3 + k], ax), ay); cd[j + k] = o[j + k] * (1 - hOut - hIn) + pv * hOut + skin[k] * sh * hIn; }
+   for (let k = 0; k < 3; k++) { const pv = lerp(lerp(plate[(y0 * gw + x0) * 3 + k], plate[(y0 * gw + x1) * 3 + k], ax), lerp(plate[(y1 * gw + x0) * 3 + k], plate[(y1 * gw + x1) * 3 + k], ax), ay); const wp = sstep(-0.52, -0.3, uy); cd[j + k] = o[j + k] * (1 - hOut - hIn) + pv * hOut + lerp(skin[k] * sh, pv, wp) * hIn; }
    cd[j + 3] = 255;
    bd[j] = cd[j]; bd[j + 1] = cd[j + 1]; bd[j + 2] = cd[j + 2]; bd[j + 3] = p * (1 - hOut) * 255;
   }
@@ -519,7 +563,7 @@ function computeLayers(sub, opt = {}) {
   }
   sub.rc = { x0: bx0, y0: by0, w, h, A, T, Sx, Lref: Math.max(18, Ls / Math.max(1, Lc)) };
  } else sub.rc = null;
- sub.skin = skin; sub.hairPresent = hairPresent;
+ sub.skin = skin; sub.hairPresent = hairPresent; sub.ld = M.ld;
  sub.natural = hairPresent ? hm.map(v => v | 0) : [92, 58, 34];
  const sl = (0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2]) / 255;
  sub.glight = clamp(0.55 + sl * 0.7, 0.75, 1.12);
@@ -534,7 +578,7 @@ function render(sub, look, ctx, opts = {}) {
  const colFn = makeColorFn(look, base, sub.glight);
  const pieces = buildPieces(look), synthCut = look.on.cut && look.cut !== 'originale';
  const lite = !!opts.lite;
- const spr = opts.sprite ? hairSprites(look, base, sub.glight) : null;
+ const spr = opts.sprite ? hairSprites(look, base, sub.glight, sub.ld || 0) : null;
  const drawSpr = (c, cv) => { c.drawImage(cv, -SPR.ox / SPR.su, -SPR.oy / SPR.su, cv.width / SPR.su, cv.height / SPR.su); };
  if (synthCut) {
   ctx.drawImage(sub.clean, 0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -552,7 +596,9 @@ function render(sub, look, ctx, opts = {}) {
  } else if (front.length) {
   const hc = newCanvas(ctx.canvas.width, ctx.canvas.height), hx = hc.getContext('2d');
   unitXf(hx, F, k); for (const pc of front) drawPiece(hx, pc, colFn, lite);
-  hx.setTransform(1, 0, 0, 1, 0, 0); hx.globalCompositeOperation = 'source-atop';
+  hx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!lite) finishHair(hc, front, colFn, x => unitXf(x, F, k), F.u * k * 0.008, sub.ld || 0);
+  hx.globalCompositeOperation = 'source-atop';
   const [x0, y0] = [F.cx * k, (F.cy - F.u * 0.8) * k], g = hx.createLinearGradient(x0 - F.u * 0.5 * k, y0, x0 + F.u * 0.4 * k, y0 + F.u * 1.6 * k);
   g.addColorStop(0, 'rgba(255,255,255,0.07)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.18)');
   hx.fillStyle = g; hx.fillRect(0, 0, hc.width, hc.height);
@@ -563,8 +609,8 @@ function render(sub, look, ctx, opts = {}) {
 
 /* hair drawn once per look in face units, reused on every video frame */
 const SPR = { su: 220, ox: 1.7 * 220, oy: 1.45 * 220, w: 3.4 * 220, h: 3.9 * 220 }, sprCache = new Map();
-function hairSprites(look, base, gl) {
- const key = JSON.stringify(look) + base.map(v => v >> 4).join() + Math.round(gl * 10);
+function hairSprites(look, base, gl, ld) {
+ const key = JSON.stringify(look) + base.map(v => v >> 4).join() + Math.round(gl * 10) + '|' + Math.round(ld * 4);
  if (sprCache.has(key)) return sprCache.get(key);
  const colFn = makeColorFn(look, base, gl), pieces = buildPieces(look), out = {};
  for (const layer of ['back', 'front']) {
@@ -572,6 +618,8 @@ function hairSprites(look, base, gl) {
   const c = newCanvas(SPR.w, SPR.h), x = c.getContext('2d');
   x.setTransform(SPR.su, 0, 0, SPR.su, SPR.ox, SPR.oy);
   for (const pc of ps) drawPiece(x, pc, colFn, false);
+  if (layer === 'front') finishHair(c, ps, colFn, xx => xx.setTransform(SPR.su, 0, 0, SPR.su, SPR.ox, SPR.oy), SPR.su * 0.008, Math.round(ld * 4) / 4);
+  x.setTransform(SPR.su, 0, 0, SPR.su, SPR.ox, SPR.oy);
   if (layer === 'front') {
    x.globalCompositeOperation = 'source-atop';
    const g = x.createLinearGradient(-0.5, -0.8, 0.4, 0.8); g.addColorStop(0, 'rgba(255,255,255,0.07)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.18)');
